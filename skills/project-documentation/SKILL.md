@@ -1,6 +1,6 @@
 ---
 name: project-documentation
-description: "Requirement-polishing and documentation guardian. ALWAYS use this skill whenever the user asks to implement, add, fix, change, refactor, or remove any feature, logic, flow, data model, or requirement — even if the user never mentions 'docs' or 'documentation'. Polishes raw user prompts against the existing codebase into clear specs with Mermaid flowcharts, verifies cross-feature conflicts, aligns domain terms, and confirms understanding via docs/requests/ before any code is written."
+description: "Requirement-polishing and documentation guardian. Polishes user prompts against the codebase into specs with Mermaid flowcharts, verifies cross-feature conflicts, aligns domain terms, and writes alignment summaries to docs/requests/."
 license: MIT
 compatibility: "Requires Python 3 (standard library only) to run bundled helpers in scripts/."
 metadata:

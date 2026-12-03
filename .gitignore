@@ -1,6 +1,6 @@
 .agents/
 skills-lock.json
-
+.vscode
 __pycache__/
 *.pyc
 

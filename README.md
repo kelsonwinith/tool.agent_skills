@@ -2,6 +2,16 @@
 
 A collection of portable, project-agnostic agent skills.
 
+## Quick Start (`/workflow` Ecosystem)
+
+Install the `workflow` skill for a guided engineering loop — on first run it lets you choose which recommended skills to install and bind to `.agents/workflow.json`:
+
+```bash
+npx skills add kelsonwinith/tool.agent_skills --skill workflow
+```
+
+Then invoke `/workflow` in your agent session.
+
 ## Manage Skills
 
 ### Install
