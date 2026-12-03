@@ -25,6 +25,7 @@ MAIN_OPTIONS = [
     "Change Requirements",
     "Refactor Code",
     "Remove Feature",
+    "Setup / Chore",
     "Settings",
     "Exit",
 ]
