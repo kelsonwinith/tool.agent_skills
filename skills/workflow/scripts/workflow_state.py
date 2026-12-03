@@ -82,7 +82,8 @@ def cmd_menu() -> dict:
     active = state.get("activeTask")
     options = list(MAIN_OPTIONS)
     if active:
-        label = f"👉 Resume: {active.get('title', 'Task')} ({active.get('phase', 'phase1')})"
+        phase = active.get("phase", "phase1")
+        label = f"👉 Resume: {active.get('title', 'Task')} ({phase})"
         options = [label, "🧹 Discard Task"] + options
     needs_setup = not WORKFLOW_CONFIG.exists()
     out = {
@@ -91,6 +92,8 @@ def cmd_menu() -> dict:
         "question": "What would you like to do?",
         "options": options,
     }
+    if active and active.get("phase") in ("gate1", "gate2", "post"):
+        out["resumeGate"] = active["phase"]
     if needs_setup:
         out["setupPrompt"] = {
             "question": "Install recommended skills?",
