@@ -33,19 +33,29 @@ MAIN_OPTIONS = [
 GATE_MENUS = {
     "gate1": {
         "question": "Confirm requirements / plan?",
-        "options": ["Approve", "Revise", "Cancel"],
+        "options": ["Approve", "Revise", "Go Back"],
     },
     "gate2": {
         "question": "Confirm architecture / file tree?",
-        "options": ["Approve", "Revise", "Back", "Cancel"],
+        "options": ["Approve", "Revise", "Go Back", "Cancel"],
     },
     "stack": {
         "question": "Target stack?",
-        "options": ["Frontend (React)", "Backend (Go)", "Fullstack"],
+        "options": ["Frontend (React)", "Backend (Go)", "Fullstack", "Go Back"],
+    },
+    "setup": {
+        "question": "What setup / chore?",
+        "options": [
+            "Git / Repo Setup",
+            "Docker / Compose",
+            "CI / CD Pipeline",
+            "Dependencies / Env",
+            "Go Back",
+        ],
     },
     "settings": {
         "question": "Workflow Settings",
-        "options": ["Add Skill", "Remove Skill", "Update Skills", "Back"],
+        "options": ["Add Skill", "Remove Skill", "Update Skills", "Go Back"],
     },
 }
 
