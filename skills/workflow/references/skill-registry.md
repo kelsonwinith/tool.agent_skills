@@ -4,11 +4,12 @@
 
 Presented to the user on first run (when `.agents/workflow.json` does not exist) so they can choose which skills to install and bind:
 
-| Skill Name | Source | Default Phase | Default Stack | Purpose |
-| :--- | :--- | :--- | :--- | :--- |
-| `project-documentation` | `kelsonwinith/tool.agent_skills` | `requirements` | `all` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
-| `project-react-architecture` | `kelsonwinith/tool.agent_skills` | `implement` | `react` | React/Next.js clean component architecture & file tree |
-| `project-go-architecture` | `kelsonwinith/tool.agent_skills` | `implement` | `go` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
+| Skill Name | Source | Default Phase | Purpose |
+| :--- | :--- | :--- | :--- |
+| `project-documentation` | `kelsonwinith/tool.agent_skills` | `requirements` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
+| `project-react-architecture` | `kelsonwinith/tool.agent_skills` | `implement` | React/Next.js clean component architecture & file tree |
+| `project-go-architecture` | `kelsonwinith/tool.agent_skills` | `implement` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
+| `project-git-commit` | `kelsonwinith/tool.agent_skills` | `verify` | Atomic commit splitting & Conventional Commits |
 
 ---
 
@@ -22,15 +23,13 @@ Stores all user-selected and custom skill bindings for the current project:
     {
       "name": "project-documentation",
       "source": "kelsonwinith/tool.agent_skills",
-      "phase": "requirements",
-      "stack": "all"
+      "phase": "requirements"
     }
   ]
 }
 ```
 
 - `phase`: `"requirements"` | `"implement"` | `"verify"`
-- `stack`: `"all"` | `"react"` | `"go"` (optional, defaults to `"all"`)
 - `source`: GitHub repo (`owner/repo`) for `npx skills add <source> --skill <name> -y`, or `"local"` if already installed.
 
 ---

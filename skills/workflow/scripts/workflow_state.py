@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 WORKFLOW_CONFIG = Path(".agents/workflow.json")
-WORKFLOW_STATE = Path(".agents/workflow-state.json")
+WORKFLOW_STATE = Path(".temp/workflow/state.json")
+GITIGNORE = Path(".gitignore")
 
 SKILL_SEARCH_DIRS = [
     Path(".agents/skills"),
@@ -32,16 +33,12 @@ MAIN_OPTIONS = [
 
 GATE_MENUS = {
     "gate1": {
-        "question": "Confirm requirements / plan?",
+        "question": "Confirm plan?",
         "options": ["Approve", "Revise", "Go Back"],
     },
     "gate2": {
-        "question": "Confirm architecture / file tree?",
+        "question": "Confirm implementation plan?",
         "options": ["Approve", "Revise", "Go Back", "Cancel"],
-    },
-    "stack": {
-        "question": "Target stack?",
-        "options": ["Frontend (React)", "Backend (Go)", "Fullstack", "Go Back"],
     },
     "setup": {
         "question": "What setup / chore?",
@@ -69,7 +66,18 @@ def read_json(path: Path, default: dict) -> dict:
     return default
 
 
+def ensure_gitignore() -> None:
+    lines = GITIGNORE.read_text(encoding="utf-8").splitlines() if GITIGNORE.exists() else []
+    if not any(line.strip() in (".temp", ".temp/") for line in lines):
+        with GITIGNORE.open("a", encoding="utf-8") as f:
+            if lines and lines[-1] != "":
+                f.write("\n")
+            f.write(".temp/\n")
+
+
 def write_json(path: Path, data: dict) -> None:
+    if path == WORKFLOW_STATE:
+        ensure_gitignore()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
@@ -137,22 +145,18 @@ def cmd_complete() -> dict:
     return state
 
 
-def cmd_skills(phase: str, stack: str | None) -> dict:
+def cmd_skills(phase: str) -> dict:
     cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
     matched = []
     for entry in cfg.get("skills", []):
         if entry.get("phase") != phase:
             continue
-        entry_stack = entry.get("stack", "all")
-        if stack and entry_stack != "all" and entry_stack != stack:
-            continue
         name = entry.get("name", "")
         matched.append({
             "name": name,
-            "stack": entry_stack,
             "skillPath": resolve_skill_path(name),
         })
-    return {"phase": phase, "stack": stack, "skills": matched}
+    return {"phase": phase, "skills": matched}
 
 
 def main() -> None:
@@ -178,7 +182,6 @@ def main() -> None:
 
     p_skills = sub.add_parser("skills")
     p_skills.add_argument("--phase", required=True)
-    p_skills.add_argument("--stack")
 
     args = parser.parse_args()
 
@@ -193,7 +196,7 @@ def main() -> None:
     elif args.cmd == "gate":
         out = GATE_MENUS[args.name]
     elif args.cmd == "skills":
-        out = cmd_skills(args.phase, args.stack)
+        out = cmd_skills(args.phase)
     else:
         out = {}
 
