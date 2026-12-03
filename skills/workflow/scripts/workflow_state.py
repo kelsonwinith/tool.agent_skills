@@ -29,13 +29,13 @@ RECOMMENDED_SKILLS = [
     {"name": "git-commit", "source": DEFAULT_REPO, "phase": "verify"},
 ]
 
-MAIN_OPTIONS = ["Implement", "Fix Bug", "Refactor Code", "Settings", "Exit"]
+MAIN_OPTIONS = ["🚀 Implement", "🐛 Fix Bug", "♻️ Refactor Code", "⚙️ Settings", "🛑 Exit"]
 
 GATE_MENUS = {
-    "task": {"question": "What would you like to work on?", "options": ["Back", "Exit"]},
-    "gate1": {"question": "Confirm plan?", "options": ["Approve", "Revise", "Go Back"]},
-    "gate2": {"question": "Confirm implementation plan?", "options": ["Approve", "Revise", "Go Back", "Cancel"]},
-    "settings": {"question": "Workflow Settings", "options": ["Add Skill", "Remove Skill", "Update Skills", "Go Back"]},
+    "task": {"question": "What would you like to work on?", "options": ["🔙 Back", "🛑 Exit"]},
+    "gate1": {"question": "Confirm plan?", "options": ["✅ Approve", "✏️ Revise", "🔙 Go Back"]},
+    "gate2": {"question": "Confirm implementation plan?", "options": ["✅ Approve", "✏️ Revise", "🔙 Go Back", "❌ Cancel"]},
+    "settings": {"question": "Workflow Settings", "options": ["➕ Add Skill", "➖ Remove Skill", "🔄 Update Skills", "🔙 Go Back"]},
 }
 
 
@@ -81,8 +81,8 @@ def cmd_menu() -> dict:
     active = state.get("activeTask")
     options = list(MAIN_OPTIONS)
     if active:
-        label = f"Resume: {active.get('title', 'Task')} ({active.get('phase', 'phase1')})"
-        options = [label, "Discard Task"] + options
+        label = f"👉 Resume: {active.get('title', 'Task')} ({active.get('phase', 'phase1')})"
+        options = [label, "🗑️ Discard Task"] + options
     needs_setup = not WORKFLOW_CONFIG.exists()
     out = {
         "needsSetup": needs_setup,
@@ -93,7 +93,7 @@ def cmd_menu() -> dict:
     if needs_setup:
         out["setupPrompt"] = {
             "question": "Install recommended skills?",
-            "options": [s["name"] for s in RECOMMENDED_SKILLS] + ["Skip"],
+            "options": [s["name"] for s in RECOMMENDED_SKILLS] + ["⏭️ Skip"],
         }
     return out
 
@@ -219,7 +219,7 @@ def main() -> None:
         "gate": lambda: GATE_MENUS[args.name],
         "skills": lambda: cmd_skills(args.phase),
     }
-    print(json.dumps(handlers[args.cmd](), indent=2))
+    print(json.dumps(handlers[args.cmd](), indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":
