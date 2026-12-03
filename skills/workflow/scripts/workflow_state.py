@@ -32,7 +32,7 @@ RECOMMENDED_SKILLS = [
 MAIN_OPTIONS = ["Implement", "Fix Bug", "Refactor Code", "Settings", "Exit"]
 
 GATE_MENUS = {
-    "task": {"question": "What would you like to work on?", "options": ["Back"]},
+    "task": {"question": "What would you like to work on?", "options": ["Type in chat", "Back"]},
     "gate1": {"question": "Confirm plan?", "options": ["Approve", "Revise", "Go Back"]},
     "gate2": {"question": "Confirm implementation plan?", "options": ["Approve", "Revise", "Go Back", "Cancel"]},
     "settings": {"question": "Workflow Settings", "options": ["Add Skill", "Remove Skill", "Update Skills", "Go Back"]},
