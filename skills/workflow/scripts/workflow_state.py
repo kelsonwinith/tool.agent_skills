@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Lightweight state tracker and menu builder for /workflow."""
+"""State tracker, skill config manager, and menu builder for /workflow."""
 
 import argparse
 import json
-import os
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 WORKFLOW_CONFIG = Path(".agents/workflow.json")
 WORKFLOW_STATE = Path(".temp/workflow/state.json")
 GITIGNORE = Path(".gitignore")
+DEFAULT_REPO = "kelsonwinith/tool.agent_skills"
 
 SKILL_SEARCH_DIRS = [
     Path(".agents/skills"),
@@ -20,31 +21,21 @@ SKILL_SEARCH_DIRS = [
     Path.home() / ".claude/skills",
 ]
 
-MAIN_OPTIONS = [
-    "Implement",
-    "Fix Bug",
-    "Refactor Code",
-    "Settings",
-    "Exit",
+RECOMMENDED_SKILLS = [
+    {"name": "docs-spec", "source": DEFAULT_REPO, "phase": "requirements"},
+    {"name": "architect-react-clean", "source": DEFAULT_REPO, "phase": "implement"},
+    {"name": "architect-go-hexagonal", "source": DEFAULT_REPO, "phase": "implement"},
+    {"name": "plan-edit", "source": DEFAULT_REPO, "phase": "implement"},
+    {"name": "git-commit", "source": DEFAULT_REPO, "phase": "verify"},
 ]
 
+MAIN_OPTIONS = ["Implement", "Fix Bug", "Refactor Code", "Settings", "Exit"]
+
 GATE_MENUS = {
-    "task": {
-        "question": "What would you like to work on?",
-        "options": ["Go Back"],
-    },
-    "gate1": {
-        "question": "Confirm plan?",
-        "options": ["Approve", "Revise", "Go Back"],
-    },
-    "gate2": {
-        "question": "Confirm implementation plan?",
-        "options": ["Approve", "Revise", "Go Back", "Cancel"],
-    },
-    "settings": {
-        "question": "Workflow Settings",
-        "options": ["Add Skill", "Remove Skill", "Update Skills", "Go Back"],
-    },
+    "task": {"question": "What would you like to work on?", "options": ["Back"]},
+    "gate1": {"question": "Confirm plan?", "options": ["Approve", "Revise", "Go Back"]},
+    "gate2": {"question": "Confirm implementation plan?", "options": ["Approve", "Revise", "Go Back", "Cancel"]},
+    "settings": {"question": "Workflow Settings", "options": ["Add Skill", "Remove Skill", "Update Skills", "Go Back"]},
 }
 
 
@@ -90,25 +81,59 @@ def cmd_menu() -> dict:
     active = state.get("activeTask")
     options = list(MAIN_OPTIONS)
     if active:
-        label = f"Resume: {active.get('title', 'Task')} ({active.get('phase', 'in-progress')})"
+        label = f"Resume: {active.get('title', 'Task')} ({active.get('phase', 'phase1')})"
         options = [label, "Discard Task"] + options
-    return {
-        "needsSetup": not WORKFLOW_CONFIG.exists(),
+    needs_setup = not WORKFLOW_CONFIG.exists()
+    out = {
+        "needsSetup": needs_setup,
         "activeTask": active,
         "question": "What would you like to do?",
         "options": options,
     }
+    if needs_setup:
+        out["setupPrompt"] = {
+            "question": "Install recommended skills?",
+            "options": [s["name"] for s in RECOMMENDED_SKILLS] + ["Skip"],
+        }
+    return out
+
+
+def cmd_setup(names: list[str]) -> dict:
+    by_name = {s["name"]: s for s in RECOMMENDED_SKILLS}
+    selected = [by_name[n] for n in names if n in by_name]
+    to_install = [s for s in selected if not resolve_skill_path(s["name"])]
+    if to_install:
+        skill_args = [s["name"] for s in to_install]
+        subprocess.run(
+            ["npx", "skills", "add", DEFAULT_REPO, "--skill", *skill_args, "-y"],
+            check=False,
+        )
+    cfg = {"skills": selected}
+    write_json(WORKFLOW_CONFIG, cfg)
+    return cfg
+
+
+def cmd_add_skill(name: str, source: str, phase: str) -> dict:
+    if source != "local" and not resolve_skill_path(name):
+        subprocess.run(["npx", "skills", "add", source, "--skill", name, "-y"], check=False)
+    cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
+    skills = [s for s in cfg.get("skills", []) if s.get("name") != name]
+    skills.append({"name": name, "source": source, "phase": phase})
+    cfg["skills"] = skills
+    write_json(WORKFLOW_CONFIG, cfg)
+    return cfg
+
+
+def cmd_remove_skill(name: str) -> dict:
+    cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
+    cfg["skills"] = [s for s in cfg.get("skills", []) if s.get("name") != name]
+    write_json(WORKFLOW_CONFIG, cfg)
+    return cfg
 
 
 def cmd_start(mode: str, title: str, phase: str) -> dict:
     state = {
-        "activeTask": {
-            "mode": mode,
-            "title": title,
-            "phase": phase,
-            "stack": None,
-            "requestDoc": None,
-        },
+        "activeTask": {"mode": mode, "title": title, "phase": phase, "stack": None, "requestDoc": None},
         "updatedAt": now_iso(),
     }
     write_json(WORKFLOW_STATE, state)
@@ -138,15 +163,11 @@ def cmd_complete() -> dict:
 
 def cmd_skills(phase: str) -> dict:
     cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
-    matched = []
-    for entry in cfg.get("skills", []):
-        if entry.get("phase") != phase:
-            continue
-        name = entry.get("name", "")
-        matched.append({
-            "name": name,
-            "skillPath": resolve_skill_path(name),
-        })
+    matched = [
+        {"name": e.get("name", ""), "skillPath": resolve_skill_path(e.get("name", ""))}
+        for e in cfg.get("skills", [])
+        if e.get("phase") == phase
+    ]
     return {"phase": phase, "skills": matched}
 
 
@@ -157,6 +178,17 @@ def main() -> None:
     sub.add_parser("menu")
     sub.add_parser("complete")
     sub.add_parser("reset")
+
+    p_setup = sub.add_parser("setup")
+    p_setup.add_argument("--skills", nargs="*", default=[])
+
+    p_add = sub.add_parser("add-skill")
+    p_add.add_argument("--name", required=True)
+    p_add.add_argument("--source", default=DEFAULT_REPO)
+    p_add.add_argument("--phase", required=True, choices=["requirements", "implement", "verify"])
+
+    p_rm = sub.add_parser("remove-skill")
+    p_rm.add_argument("--name", required=True)
 
     p_start = sub.add_parser("start")
     p_start.add_argument("--mode", required=True)
@@ -175,23 +207,19 @@ def main() -> None:
     p_skills.add_argument("--phase", required=True)
 
     args = parser.parse_args()
-
-    if args.cmd == "menu":
-        out = cmd_menu()
-    elif args.cmd == "start":
-        out = cmd_start(args.mode, args.title, args.phase)
-    elif args.cmd == "update":
-        out = cmd_update(args.phase, args.stack, args.request_doc)
-    elif args.cmd in ("complete", "reset"):
-        out = cmd_complete()
-    elif args.cmd == "gate":
-        out = GATE_MENUS[args.name]
-    elif args.cmd == "skills":
-        out = cmd_skills(args.phase)
-    else:
-        out = {}
-
-    print(json.dumps(out, indent=2))
+    handlers = {
+        "menu": cmd_menu,
+        "setup": lambda: cmd_setup(args.skills),
+        "add-skill": lambda: cmd_add_skill(args.name, args.source, args.phase),
+        "remove-skill": lambda: cmd_remove_skill(args.name),
+        "start": lambda: cmd_start(args.mode, args.title, args.phase),
+        "update": lambda: cmd_update(args.phase, args.stack, args.request_doc),
+        "complete": cmd_complete,
+        "reset": cmd_complete,
+        "gate": lambda: GATE_MENUS[args.name],
+        "skills": lambda: cmd_skills(args.phase),
+    }
+    print(json.dumps(handlers[args.cmd](), indent=2))
 
 
 if __name__ == "__main__":
