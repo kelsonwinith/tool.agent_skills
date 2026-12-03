@@ -21,12 +21,9 @@ SKILL_SEARCH_DIRS = [
 ]
 
 MAIN_OPTIONS = [
-    "New Feature",
+    "Implement",
     "Fix Bug",
-    "Change Requirements",
     "Refactor Code",
-    "Remove Feature",
-    "Setup / Chore",
     "Settings",
     "Exit",
 ]
@@ -39,16 +36,6 @@ GATE_MENUS = {
     "gate2": {
         "question": "Confirm implementation plan?",
         "options": ["Approve", "Revise", "Go Back", "Cancel"],
-    },
-    "setup": {
-        "question": "What setup / chore?",
-        "options": [
-            "Git / Repo Setup",
-            "Docker / Compose",
-            "CI / CD Pipeline",
-            "Dependencies / Env",
-            "Go Back",
-        ],
     },
     "settings": {
         "question": "Workflow Settings",
