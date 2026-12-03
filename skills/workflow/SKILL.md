@@ -1,77 +1,35 @@
 ---
 name: workflow
-description: "Independent interactive engineering workflow loop (/workflow). Guides New Feature, Fix Bug, Change Requirements, Refactor Code, Remove Feature, and Settings through confirmation gates using user-selected skills."
+description: "Independent interactive engineering workflow loop (/workflow). Uses a lightweight state script to track progress, resume incomplete tasks across sessions, and run short choice menus/gates with user-selected skills."
 ---
 
 # `/workflow` — Guided Engineering Loop
 
-An independent orchestrator that runs a **continuous session loop** with interactive choices, confirmation gates, and configurable skill bindings stored in `.agents/workflow.json`. It does not hardcode or depend on any specific external skill.
+Persistent engineering loop backed by `scripts/workflow_state.py` (`.agents/workflow-state.json` for task resume, `.agents/workflow.json` for skill bindings).
 
-## Core Rules
+## Rules
 
-1. **Always use interactive choices**: Present menus and gates using the host's choice tool (`ask_question` / `AskUserQuestion`) when available, or concise numbered options in plain chat.
-2. **Never auto-install without asking**: Only install skills when the user explicitly selects them during First-Run Setup or **Settings → Add Skill**.
-3. **Respect gates strictly**: Never write or edit application code before the active confirmation gate is explicitly approved.
-4. **Loop continuously**: Return to the **Main Menu** after completing or cancelling any task until the user selects **Exit Workflow**.
+1. **Script-driven choices**: Run `python3 <skill-dir>/scripts/workflow_state.py <menu|gate ...>` and pass its `question` and `options` directly to `ask_question` / `AskUserQuestion` (or numbered options in chat).
+2. **Track & resume**: Record start, phase updates, and completion with `workflow_state.py` so incomplete tasks resume across sessions.
+3. **Q&A loop guard**: If the user asks a question mid-loop, answer concisely and immediately re-present the active choice menu.
+4. **Consent & gates**: Never auto-install skills without asking, and never edit application code before the active gate is approved.
 
----
+## Startup & Main Menu
 
-## First-Run Setup (When `.agents/workflow.json` Is Missing)
+1. Run `workflow_state.py menu`.
+2. If `needsSetup` is `true`, read [references/skill-registry.md](references/skill-registry.md), ask which recommended skills to install/bind (or `Skip`), install selections, and write `.agents/workflow.json`.
+3. Present `question` and `options` from `menu`:
+   - `Resume: ...` → Jump to `activeTask.phase`.
+   - `Discard Task` → Run `workflow_state.py reset`, then re-run `menu`.
+   - `New Feature` / `Fix Bug` / `Change Requirements` / `Refactor Code` / `Remove Feature` → Clarify task title if needed, run `workflow_state.py start --mode <mode> --title "<title>" --phase <phase1|phase2>`.
+   - `Settings` → Run `workflow_state.py gate settings` in a loop until `Back` (`Add Skill` installs & saves to `.agents/workflow.json`; `Remove Skill` removes an entry; `Update Skills` runs `npx skills update -p -y`).
+   - `Exit` → End `/workflow` (keeping `.agents/workflow-state.json` for resume).
 
-1. Read [references/skill-registry.md](references/skill-registry.md) for the recommended skills catalog and scan local skill directories (`.agents/skills/`, `.claude/skills/`, etc.) for any already-installed skills.
-2. Ask the user via multi-select choice which recommended skills (if any) they want to install and enable for this project, or allow **Skip (none for now)**.
-3. Install any newly selected skills using the protocol in [references/skill-registry.md](references/skill-registry.md).
-4. Write `.agents/workflow.json` with the selected `skills` array (empty `[]` if skipped) so this prompt does not repeat on future runs.
+## Phases
 
----
+At each phase, run `workflow_state.py skills --phase <phase> [--stack <stack>]` and read each returned `skillPath` (`SKILL.md`; read `references/*.md` on-demand only).
 
-## Main Menu (Loop Entry)
-
-1. **New Feature** — Requirements → Gate 1 → Plan & Implement → Gate 2 → Verify.
-2. **Fix Bug** — Diagnose root cause → Gate 1 → Implement fix → Verify.
-3. **Change Requirements** — Update requirements → Gate 1 → Update implementation → Gate 2 → Verify.
-4. **Refactor Code** — Plan structural changes → Gate 2 → Refactor → Verify.
-5. **Remove Feature** — Plan removal → Gate 1 → Delete code/docs → Verify.
-6. **Settings** — Manage `.agents/workflow.json` skills (`Add Skill`, `List / Remove Skills`, `Update Installed Skills`).
-7. **Exit Workflow** — End the `/workflow` session.
-
----
-
-## Phase Execution
-
-At each phase, check `.agents/workflow.json` and read `SKILL.md` for every configured skill matching the active `phase` (and detected `stack`, if set).
-
-### Phase 1: Requirements / Diagnosis / Removal Plan
-- **New Feature** / **Change Requirements**: Load any `requirements`-phase skills from `.agents/workflow.json` (or clarify requirements directly if none configured) and prepare the spec/alignment summary.
-- **Fix Bug**: Diagnose and reproduce the root cause; load `requirements`-phase skills if documentation needs alignment.
-- **Remove Feature**: Identify all docs and code files to remove.
-- **Refactor Code**: Skip Phase 1 and go directly to **Phase 2**.
-
-**Gate 1 (Choice)**: `Approve` | `Revise` | `Cancel to Main Menu`.
-
-### Phase 2: Stack Detection & Implementation Plan
-*(Skip for **Remove Feature** — delete the approved items and go to Phase 4.)*
-
-1. Detect project stack from workspace files (e.g., `package.json` for `react`/`next`, `go.mod` for `go`). If multiple stacks exist, ask via choice which stack(s) this task targets.
-2. Load any `implement`-phase skills from `.agents/workflow.json` whose `stack` is `"all"` or matches the target stack.
-3. Present the implementation/refactoring plan (following any loaded skill's planning format).
-
-**Gate 2 (Choice)**: `Approve` | `Revise` | `Back to Phase 1` | `Cancel to Main Menu`.
-
-### Phase 3: Implement
-Execute the approved plan following any loaded `implement`-phase skills (reading their `references/*.md` on-demand).
-
-### Phase 4: Verify & Loop Back
-1. Load any `verify`-phase skills from `.agents/workflow.json` (if configured).
-2. Run available project checks (e.g., doc linters if `docs/` exists, `package.json` scripts, or `Makefile` / `go test ./...`).
-3. Report concise pass/fail results, then return to the **Main Menu**.
-
----
-
-## Settings Menu
-
-Loop until **Back to Main Menu**:
-1. **Add Skill** — Ask for skill name, source (`owner/repo` or `local`), phase (`requirements`, `implement`, `verify`), and stack (`all`, `react`, `go`); install if needed and save to `.agents/workflow.json`.
-2. **List / Remove Skills** — Show entries in `.agents/workflow.json` and let the user remove any.
-3. **Update Installed Skills** — Run `npx skills update -p -y` and report results.
-4. **Back to Main Menu**.
+1. **Phase 1 (Requirements / Diagnosis / Removal)** *(Refactor skips to Phase 2)*: Run `requirements` skills or clarify scope → `workflow_state.py update --phase gate1 [--request-doc <path>]` → `workflow_state.py gate gate1`. On `Cancel`, run `reset` and return to `menu`.
+2. **Phase 2 (Stack & Plan)** *(Remove skips to delete → Phase 4)*: Detect stack (`package.json` react/next, `go.mod`); if multiple, run `workflow_state.py gate stack`. Load `implement` skills, present plan → `workflow_state.py update --phase gate2 --stack <stack>` → `workflow_state.py gate gate2`.
+3. **Phase 3 (Implement)**: `workflow_state.py update --phase phase3` → Execute the approved plan.
+4. **Phase 4 (Verify & Loop)**: `workflow_state.py update --phase verify` → Load `verify` skills and run available project checks (`docs_lint.py`, `package.json` scripts, `Makefile` / `go test ./...`) → Report results → `workflow_state.py complete` → Return to **Startup & Main Menu**.
