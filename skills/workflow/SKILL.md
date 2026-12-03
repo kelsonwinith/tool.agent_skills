@@ -22,7 +22,7 @@ Generic, skill-agnostic workflow loop backed by `scripts/workflow_state.py` (`.t
 3. Present `question` and `options` from `menu`:
    - `Resume: ...` → Jump to `activeTask.phase`.
    - `Discard Task` → Run `workflow_state.py reset`, then re-run `menu`.
-   - `Implement` / `Fix Bug` / `Refactor Code` → If task is unspecified, present a short `ask_question` choice list (scanned from workspace/docs or common tasks) + `Go Back`; then run `workflow_state.py start --mode <mode> --title "<title>" --phase <phase1|phase2>`.
+   - `Implement` / `Fix Bug` / `Refactor Code` → If task is unspecified, run `workflow_state.py gate task` (`Go Back` + `Other` write-in only—do not invent extra task options); then run `workflow_state.py start --mode <mode> --title "<title>" --phase <phase1|phase2>`.
    - `Settings` → Run `workflow_state.py gate settings` in a loop until `Go Back` (`Add Skill` installs & saves to `.agents/workflow.json`; `Remove Skill` removes an entry; `Update Skills` runs `npx skills update -p -y`).
    - `Exit` → End `/workflow` (keeping `.temp/workflow/state.json` for resume).
 
