@@ -30,7 +30,7 @@ MAIN_OPTIONS = [
 
 GATE_MENUS = {
     "task": {
-        "question": "Describe the task (use Other to type, or Go Back)",
+        "question": "What would you like to work on?",
         "options": ["Go Back"],
     },
     "gate1": {
