@@ -39,38 +39,9 @@ Each topic has a dedicated reference file with complete code templates and `❌ 
 
 ---
 
-## 0. Pre-Implementation File Tree Gate (MANDATORY FIRST STEP)
+## 0. Pre-Implementation Plan
 
-Whenever the user asks to add, build, update, or refactor any feature, component, or page (e.g. *"add X..."*, *"build a Y page..."*), **DO NOT jump straight to writing or modifying files**, and **DO NOT write extra prose sections or questionnaires**. Follow this 3-step workflow first (details in [references/pre-implementation-plan.md](references/pre-implementation-plan.md)):
-
-1. **Step 1 — Scan Existing Codebase Internally**: Inspect `/components/**`, `/layouts/**`, `/constants/**`, `/types/**`, `/hooks/**`, `/utils/**`, `features/**`, and `app/**` to see what already exists.
-2. **Step 2 — Decide Layer & Scope Internally**:
-   - **UI Primitive / Layout Match?** → Exact match: **`[REUSE]`**. Partial match (e.g. missing variant/size/method): **`[UPDATE]`**. Duplicate/obsolete file to remove: **`[DELETE]`**. None exists: **`[NEW]`** at `/components/[module]/[name].ui.tsx` or `/layouts/[category]/[name].layout.tsx`.
-   - **Root vs. Feature Scope?** → Used by **≥2 features or app-wide**: project root (`/types`, `/constants`, `/hooks`, `/utils`), or **`[PROMOTE]`** if moving up from 1 feature (marking the old feature-local copy **`[DELETE]`**). Used by **1 feature only**: `features/[feature]/`.
-   - **Feature Component?** → `features/[feature]/components/[name]/` with `.component.tsx` (zero `className`), `.hook.ts`, `.type.ts`, exported via `[feature].feature.ts`.
-   - **Next.js Page / Route (`app/**/page.tsx`, `app/**/layout.tsx`, `pages/**`)?** → **Server-Side Rendered (SSR / Server Component — never `'use client'`)**, zero custom `className`, importing **only** `.ui.tsx`, `.layout.tsx`, and `[feature].feature.ts`.
-3. **Step 3 — Output ONLY `### Proposed File Tree`**:
-   Before touching code files (unless the user explicitly says *"skip confirmation"*), output **only** the `### Proposed File Tree` section showing every file to create, update, reuse, promote, or delete with a short `# [NEW] | [UPDATE] | [REUSE] | [PROMOTE] | [DELETE] — what it does` inline comment, and wait for the user to confirm:
-
-```markdown
-### Proposed File Tree
-
-```text
-[project]/
-├── app/api-playground/page.tsx                            # [NEW] SSR Server Component page shell (zero className)
-├── components/badge/httpBadge.ui.tsx                      # [UPDATE] Add compact size="sm" variant
-├── constants/httpBadge.constant.ts                        # [UPDATE] Add PUT/PATCH/DELETE styles & HTTP_BADGE_SIZE_MAP
-├── layouts/page/pageLayout.layout.tsx                     # [REUSE] Page structural wrapper
-└── features/apiTester/
-    ├── apiTester.feature.ts                               # [NEW] Public feature entrypoint exporting MethodDropdown
-    └── components/
-        ├── dropdownHttpBadge/                             # [DELETE] Remove duplicate feature-local badge in favor of HttpBadge
-        └── methodDropdown/
-            ├── methodDropdown.component.tsx               # [NEW] Pure JSX view (zero className)
-            ├── methodDropdown.hook.ts                     # [NEW] Dropdown selection state & handlers
-            └── methodDropdown.type.ts                     # [NEW] Props & dropdown types
-```
-```
+Before writing or editing files, scan `/components/**`, `/layouts/**`, root shared folders, `features/**`, and `app/**`, then output `### Proposed File Tree` (`[NEW]`, `[UPDATE]`, `[REUSE]`, `[PROMOTE]`, `[DELETE]`) and confirm with the user (details in [references/pre-implementation-plan.md](references/pre-implementation-plan.md)).
 
 ---
 
