@@ -1,5 +1,5 @@
 ---
-name: project-react-architecture
+name: architect-react-clean
 description: "Enforces React/Next.js clean component architecture: layer placement (root shared vs features/), SSR-only Next.js pages, zero inline className in feature/page components, strict TypeScript hygiene, and Proposed File Tree planning."
 ---
 
@@ -36,12 +36,6 @@ Each topic has a dedicated reference file with complete code templates and `❌ 
 | **[references/ui-reuse-and-promotion.md](references/ui-reuse-and-promotion.md)** | **Read when adding visual elements (badges, buttons, tags, inputs) or sharing code across features.** Zero UI duplication protocol, canonical `HttpBadge` case study, root vs. feature placement table, and the 3-level Promotion Scale. |
 | **[references/module-slicing.md](references/module-slicing.md)** | **Read when splitting a growing component, hook, utility, or service.** Semantic subfolder rules (`.rule.ts`, `.geometry.ts`, `.factory.ts`, `.mapper.ts`, `.parser.ts`, `.format.ts`, `.export.ts`, `.slice.ts`, `.selector.ts`, `.provider.ts`) and code examples. |
 | **[references/type-safety-and-comments.md](references/type-safety-and-comments.md)** | **Read before writing TypeScript logic, hooks, services, or doc comments.** Rules 4A–4M (`RequestState<T>`, `null` over `undefined`, no `any`/`as`/`!`, hook defaults, action handlers) and the 5-line `what`/`param`/`return` doc block standard. |
-
----
-
-## 0. Pre-Implementation Plan
-
-Before writing or editing files, scan `/components/**`, `/layouts/**`, root shared folders, `features/**`, and `app/**`, then output `### Proposed File Tree` (`[NEW]`, `[UPDATE]`, `[REUSE]`, `[PROMOTE]`, `[DELETE]`) and confirm with the user (details in [references/pre-implementation-plan.md](references/pre-implementation-plan.md)).
 
 ---
 

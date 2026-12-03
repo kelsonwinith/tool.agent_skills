@@ -6,10 +6,11 @@ Presented to the user on first run (when `.agents/workflow.json` does not exist)
 
 | Skill Name | Source | Default Phase | Purpose |
 | :--- | :--- | :--- | :--- |
-| `project-documentation` | `kelsonwinith/tool.agent_skills` | `requirements` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
-| `project-react-architecture` | `kelsonwinith/tool.agent_skills` | `implement` | React/Next.js clean component architecture & file tree |
-| `project-go-architecture` | `kelsonwinith/tool.agent_skills` | `implement` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
-| `project-git-commit` | `kelsonwinith/tool.agent_skills` | `verify` | Atomic commit splitting & Conventional Commits |
+| `docs-spec` | `kelsonwinith/tool.agent_skills` | `requirements` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
+| `architect-react-clean` | `kelsonwinith/tool.agent_skills` | `implement` | React/Next.js clean component architecture |
+| `architect-go-hexagonal` | `kelsonwinith/tool.agent_skills` | `implement` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
+| `plan-edit` | `kelsonwinith/tool.agent_skills` | `implement` | Proposed File Tree preview & confirmation before editing |
+| `git-commit` | `kelsonwinith/tool.agent_skills` | `verify` | Atomic commit splitting & Conventional Commits |
 
 ---
 
@@ -21,7 +22,7 @@ Stores all user-selected and custom skill bindings for the current project:
 {
   "skills": [
     {
-      "name": "project-documentation",
+      "name": "docs-spec",
       "source": "kelsonwinith/tool.agent_skills",
       "phase": "requirements"
     }

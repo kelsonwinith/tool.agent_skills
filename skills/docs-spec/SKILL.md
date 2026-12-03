@@ -1,5 +1,5 @@
 ---
-name: project-documentation
+name: docs-spec
 description: "Requirement-polishing and documentation guardian. Polishes user prompts against the codebase into specs with Mermaid flowcharts, verifies cross-feature conflicts, aligns domain terms, and writes alignment summaries to docs/requests/."
 license: MIT
 compatibility: "Requires Python 3 (standard library only) to run bundled helpers in scripts/."

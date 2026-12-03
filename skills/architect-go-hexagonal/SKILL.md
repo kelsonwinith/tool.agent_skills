@@ -1,15 +1,11 @@
 ---
-name: project-go-architecture
+name: architect-go-hexagonal
 description: "Enforces Go Hexagonal Architecture (Ports and Adapters) with Fiber v3, GORM, PostgreSQL, JWT auth, and Swaggo. Use when designing, scaffolding, implementing, or refactoring Go backend modules."
 ---
 
 # Project Go Hexagonal Architecture
 
 This skill encodes the architecture, structural conventions, and implementation patterns of the Go Hexagonal Architecture template (`Fiber v3` + `GORM` + `PostgreSQL` + `JWT` + `Swaggo`).
-
-## 0. Pre-Implementation Plan
-
-Before writing or editing files, pick the matching reference archetype, scan existing modules, and output `### Proposed File Tree` (`[NEW]`, `[UPDATE]`, `[REUSE]`, `[DELETE]`) to confirm with the user.
 
 ## 1. Architectural Overview & Dependency Direction
 

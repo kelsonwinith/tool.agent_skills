@@ -1,5 +1,5 @@
 ---
-name: project-git-commit
+name: git-commit
 description: "Splits git changes into atomic Conventional Commits and confirms before committing. Use when asked to commit, stage, or write commit messages."
 ---
 
