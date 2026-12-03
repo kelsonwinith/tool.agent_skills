@@ -35,6 +35,7 @@ GATE_MENUS = {
     "task": {"question": "What would you like to work on?", "options": ["🔙 Back", "🛑 Exit"]},
     "gate1": {"question": "Confirm plan?", "options": ["✅ Approve", "📝 Revise", "🔙 Go Back"]},
     "gate2": {"question": "Confirm implementation plan?", "options": ["✅ Approve", "📝 Revise", "🔙 Go Back", "❌ Cancel"]},
+    "post": {"question": "Implementation complete. What next?", "options": ["✅ Done", "📝 Revise", "🛑 Exit"]},
     "settings": {"question": "Workflow Settings", "options": ["➕ Add Skill", "➖ Remove Skill", "🔄 Update Skills", "🔙 Go Back"]},
 }
 
