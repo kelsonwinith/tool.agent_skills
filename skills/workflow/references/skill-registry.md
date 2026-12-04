@@ -1,56 +1,87 @@
 # Recommended Skills Catalog & `.agents/workflow.json`
 
-## 1. Recommended Skills Catalog (Optional First-Run Setup)
+## 1. Canonical 5-Stage Skeleton
 
-Presented to the user on first run (when `.agents/workflow.json` does not exist) so they can choose which skills to install and bind:
+`/workflow` organizes tasks across 5 canonical stages (`plan` and `implement` always run; `requirements`, `verify`, and `finalize` activate dynamically when relevant skills are bound):
 
-| Skill Name | Source | Default Phase | Purpose |
-| :--- | :--- | :--- | :--- |
-| `docs-spec` | `kelsonwinith/tool.agent_skills` | `requirements` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
-| `architect-react-clean` | `kelsonwinith/tool.agent_skills` | `implement` | React/Next.js clean component architecture |
-| `architect-go-hexagonal` | `kelsonwinith/tool.agent_skills` | `implement` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
-| `plan-edit` | `kelsonwinith/tool.agent_skills` | `implement` | Proposed File Tree preview & confirmation before editing |
-| `git-commit` | `kelsonwinith/tool.agent_skills` | `verify` | Atomic commit splitting & Conventional Commits |
-
-### External Recommended Skills
-
-| Skill Name | Source | Default Phase | Purpose |
-| :--- | :--- | :--- | :--- |
-| `vercel-react-best-practices` | `vercel-labs/agent-skills` | `implement` | React & Next.js performance optimization rules |
-| `vercel-composition-patterns` | `vercel-labs/agent-skills` | `implement` | Scalable React component composition patterns |
-| `web-design-guidelines` | `vercel-labs/agent-skills` | `implement` | Web UI & accessibility design review |
-| `agent-browser` | `vercel-labs/agent-browser` | `verify` | Browser automation for E2E verification |
-| `skill-creator` | `anthropics/skills` | `implement` | Creating and evaluating agent skills |
+| Stage | Role | Default Behavior When Empty |
+| :--- | :--- | :--- |
+| `requirements` | Clarify specs, flowcharts, ubiquitous language (`docs-spec`) | Omitted (also skipped in `Refactor Code`) |
+| `plan` | Pre-edit architecture & file tree approval (`plan-edit` + `implement` rules) | Core `Confirm implementation plan?` gate |
+| `implement` | Apply code changes with architecture/style `rule` skills, then review | Core `Implementation complete` gate (links to next stage) |
+| `verify` | Post-code testing, E2E checks, linting, or review (`agent-browser`) | Omitted |
+| `finalize` | Post-verify shipping: atomic commits, PRs, changelogs (`git-commit`) | Omitted |
 
 ---
 
-## 2. `.agents/workflow.json` Schema
+## 2. Recommended Skills Catalog
 
-Stores all user-selected and custom skill bindings for the current project:
+### Workflow Ecosystem Skills (`kelsonwinith/tool.agent_skills`)
+
+| Skill Name | Default Stage | Kind | Gate Mode | Order | Purpose |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `docs-spec` | `requirements` | `gate` | `preview` | `10` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
+| `plan-edit` | `plan` | `gate` | `preview` | `10` | Proposed File Tree preview & confirmation before editing |
+| `architect-react-clean` | `implement` | `rule` | — | `10` | React/Next.js clean component architecture (loaded in `plan` + `implement`) |
+| `architect-go-hexagonal` | `implement` | `rule` | — | `10` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
+| `git-commit` | `finalize` | `gate` | `preview` | `10` | Atomic commit splitting & Conventional Commits confirmation |
+
+### External Recommended Skills
+
+| Skill Name | Source | Default Stage | Kind | Gate Mode | Purpose |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `vercel-react-best-practices` | `vercel-labs/agent-skills` | `implement` | `rule` | — | React & Next.js performance optimization rules |
+| `vercel-composition-patterns` | `vercel-labs/agent-skills` | `implement` | `rule` | — | Scalable React component composition patterns |
+| `web-design-guidelines` | `vercel-labs/agent-skills` | `implement` | `rule` | — | Web UI & accessibility design review |
+| `agent-browser` | `vercel-labs/agent-browser` | `verify` | `gate` | `action` | Browser automation for E2E verification |
+| `skill-creator` | `anthropics/skills` | `implement` | `rule` | — | Creating and evaluating agent skills |
+
+---
+
+## 3. `.agents/workflow.json` Schema
+
+Stores project skill bindings (merged with auto-discovered project-local skills; legacy 3-phase configs with `"phase"` are automatically migrated on load):
 
 ```json
 {
   "skills": [
     {
-      "name": "docs-spec",
+      "name": "plan-edit",
       "source": "kelsonwinith/tool.agent_skills",
-      "phase": "requirements"
+      "stage": "plan",
+      "kind": "gate",
+      "gateMode": "preview",
+      "order": 10,
+      "enabled": true
+    },
+    {
+      "name": "git-commit",
+      "source": "kelsonwinith/tool.agent_skills",
+      "stage": "finalize",
+      "kind": "gate",
+      "gateMode": "preview",
+      "order": 10,
+      "enabled": true
     }
   ]
 }
 ```
 
-- `phase`: `"requirements"` | `"implement"` | `"verify"`
-- `source`: GitHub repo (`owner/repo`) for `npx skills add <source> --skill <name> -y`, or `"local"` if already installed.
+- `stage`: `"requirements"` | `"plan"` | `"implement"` | `"verify"` | `"finalize"`
+- `kind`: `"gate"` (interactive checkpoint with self-generated choices) | `"rule"` (guidelines applied inside `plan` / `implement`)
+- `gateMode`: `"preview"` (inspect/propose first, confirm before mutating) | `"action"` (confirm `▶️ Run` before heavy checks) | `null`
+- `order`: integer execution order within the same stage (lower runs first; e.g. `git-commit` = `10` before `create-pr` = `20`)
+- `enabled`: `true` | `false` (`false` suppresses auto-discovery re-prompts for ignored/disabled local skills)
+- `source`: GitHub repo (`owner/repo`) for `npx skills add <source> --skill <name> -y`, or `"local"` if already installed on disk.
 
 ---
 
-## 3. Install & Load Protocol
+## 4. Discovery, Install & Load Protocol
 
-1. **Locate**: Check `<skill-name>/SKILL.md` in `.agents/skills/`, `.claude/skills/`, `.cursor/skills/`, `.agent/skills/`, `~/.agents/skills/`, or `~/.claude/skills/`.
+1. **Auto-Discover (Project-Local)**: Scans `.agents/skills/`, `.claude/skills/`, `.cursor/skills/`, and `.agent/skills/` (excluding `workflow`). Unbound skills trigger a one-time `confirmDiscovery` gate on `menu` with AI-suggested `stage`/`kind`/`gateMode`. Global folders (`~/.agents/skills/`, `~/.claude/skills/`) remain opt-in via `🧰 Settings`.
 2. **Install (only with user consent)**:
    ```bash
    npx skills add <source> --skill <skill-name> -y
    ```
    If `npx skills add` fails, show the exact error and ask via choice: **Retry** / **Skip** / **Cancel**.
-3. **Load**: Read `<skill-name>/SKILL.md` directly from disk. Read `<skill-name>/references/*.md` on-demand only when needed.
+3. **Load**: Read `<skill-name>/SKILL.md` from `skillPath` returned by `workflow_state.py`. Read `<skill-name>/references/*.md` on-demand only when needed.
