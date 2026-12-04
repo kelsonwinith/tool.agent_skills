@@ -595,8 +595,7 @@ def build_step_payload(state: dict) -> dict:
         skills_str = ", ".join(f"`{s['name']}` ({s['kind']})" for s in using)
     else:
         skills_str = "_none (core workflow)_"
-    skipped_suffix = f" · _Skipped: {', '.join(f'`{n}`' for n in skipped)}_" if skipped else ""
-    banner_text = f"📍 **Phase: {stage_label}** — {bar}\n🧩 **Skills:** {skills_str}{skipped_suffix}"
+    banner_text = f"📍 **Phase: {stage_label}** — {bar}\n🧩 **Skills:** {skills_str}"
 
     title = active.get("title")
     skill_tag = ""

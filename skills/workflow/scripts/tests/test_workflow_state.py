@@ -165,7 +165,7 @@ class WorkflowStateTests(unittest.TestCase):
         used0 = [u["name"] for u in s0["usingSkills"]]
         self.assertEqual(used0, ["architect-react-clean", "plan-edit"])
         self.assertIn("`architect-react-clean` (rule), `plan-edit` (gate)", s0["bannerText"])
-        self.assertIn("_Skipped: `architect-go-hexagonal`_", s0["bannerText"])
+        self.assertNotIn("Skipped", s0["bannerText"])
         self.assertEqual(s0["gate"]["mode"], "skill_preview")
         self.assertEqual(s0["gate"]["questionPrefix"], "[Add Avatar] ● Plan [plan-edit]")
 
