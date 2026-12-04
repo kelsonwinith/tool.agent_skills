@@ -178,13 +178,30 @@ def cmd_complete() -> dict:
     return state
 
 
+def read_description(skill_path: str | None) -> str | None:
+    if not skill_path:
+        return None
+    try:
+        for line in Path(skill_path).read_text(encoding="utf-8").splitlines()[:15]:
+            if line.startswith("description:"):
+                return line.split(":", 1)[1].strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return None
+
+
 def cmd_skills(phase: str) -> dict:
     cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
-    matched = [
-        {"name": e.get("name", ""), "skillPath": resolve_skill_path(e.get("name", ""))}
-        for e in cfg.get("skills", [])
-        if e.get("phase") == phase
-    ]
+    matched = []
+    for e in cfg.get("skills", []):
+        if e.get("phase") != phase:
+            continue
+        sp = resolve_skill_path(e.get("name", ""))
+        matched.append({
+            "name": e.get("name", ""),
+            "description": read_description(sp),
+            "skillPath": sp,
+        })
     return {"phase": phase, "skills": matched}
 
 
