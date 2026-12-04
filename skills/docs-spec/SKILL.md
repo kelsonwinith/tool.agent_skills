@@ -36,7 +36,7 @@ Scaffold files via scripts only (templates are pre-bundled):
    - **Conflict Check**: Audit against existing feature docs.
    - **Confirmation Prompt**: Ask user to verify before code implementation.
 
-Link the created request file in chat: *"I have prepared the alignment summary in `docs/requests/<NNN>-<title>.md`. Please review before we proceed."* **Wait for user confirmation before writing any code.**
+Link the created request file in chat: *"I have prepared the alignment summary in `docs/requests/<NNN>-<title>.md`. Please review before we proceed."* Do **not** print the full comparison table or Mermaid diagrams in terminal chat — always write them to the `.md` file on disk and keep chat output to a brief summary + file link. **Wait for user confirmation before writing any application code.**
 
 ## 3. Removals
 

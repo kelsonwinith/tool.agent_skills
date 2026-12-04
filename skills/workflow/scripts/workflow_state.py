@@ -649,8 +649,10 @@ def build_step_payload(state: dict) -> dict:
             "controlOptions": [f"⏭️ Skip {sk}", back_opt, "🛑 Exit"],
             "fallbackOptions": ["✅ Approve", f"⏭️ Skip {sk}", back_opt, "🛑 Exit"],
             "instruction": (
-                f"Read `{sk}` SKILL.md, run its read-only inspection/preview first, then call ask_question with "
-                f"`{q_prefix} — <concise skill prompt>` and 1-3 primary action choices from `{sk}` + controlOptions."
+                f"Read `{sk}` SKILL.md and follow its instructions up to its confirmation point (create/update any "
+                f"stage-owned files or artifacts it specifies; hold off only on its post-confirmation action and never "
+                f"edit application source code before `implement`), then call ask_question with "
+                f"`{q_prefix} — <concise skill prompt>` and 1-2 primary action choices from `{sk}` + controlOptions."
             ),
         }
 

@@ -5,48 +5,49 @@ description: "Dynamic interactive engineering loop (/workflow). Auto-discovers i
 
 All state (`.temp/workflow/state.json`), skill discovery, bindings (`.agents/workflow.json`), dynamic pipelines, and phase banners are managed by `python3 <skill-dir>/scripts/workflow_state.py`.
 
-## 1. Choice UI Loop & Phase Banner Rules
+## 1. Independent Skills + `/workflow` Wrapper Overrides
 
-1. **Never drop out of the Choice UI loop**: Every turn inside `/workflow` (including right after `bind-skill`, `remove-skill`, `advance`, or `complete`) MUST end by calling `ask_question` / `AskUserQuestion` in that same turn. The **only** exit is when the user selects `🛑 Exit`. Freeform `Write-in` / `Other` replies revise or answer in-place within the current step, then re-present the active gate.
-2. **Always show the Phase & Skill Banner**: Whenever a task step is active (`start`, `current`, `advance`, `back`, `goto`), print the returned `bannerText` verbatim at the top of your message before your phase output so the user always sees the dynamic step bar, active `(rule)` / `(gate)` skills, and any skipped skills:
+Every bound skill remains completely independent and authoritative for its own workflow, scripts, and stage deliverables. Read and follow each active skill's `SKILL.md` as written, applying **only** these 4 `/workflow` wrapper overrides:
+
+1. **Choice UI Loop Override**: Never end a turn inside `/workflow` with plain text (even when a skill says to wait for user confirmation in chat). Every turn (including right after `bind-skill`, `remove-skill`, `advance`, or `complete`) MUST end by calling `ask_question` / `AskUserQuestion`. The **only** exit is `🛑 Exit`. Freeform `Write-in` / `Other` input answers clarifying questions or revises the current step in-place, then re-presents the active gate.
+2. **Phase Banner Override**: Whenever a task step is active (`start`, `current`, `advance`, `back`, `goto`), print the returned `bannerText` verbatim at the top of your reply before the skill's output:
    ```markdown
-   📍 **Phase: Finalize** — ✓ Plan [plan-edit] › ✓ Implement › ● Finalize [git-commit]
-   🧩 **Skills:** `git-commit` (gate)
+   📍 **Phase: <Stage>** — ✓ <Prev> › ● <Stage> [<skill>] › ○ <Next>
+   🧩 **Skills:** `<skill-a>` (rule), `<skill-b>` (gate)
    ```
-3. **Static vs. Self-Generated Gate Choices**:
+3. **Stage Boundary Override**: Let each skill run its own scripts and create/update its own stage artifacts or documentation files on disk before confirmation whenever its `SKILL.md` instructs to do so. Hold off **only** on the post-confirmation mutation gated by that skill's own confirmation step, and never modify application source code before the `implement` stage.
+4. **Gate Choice Override**:
    - **Core & Menu Gates** (`menu`, `task`, `settings`, `confirmAdd`, `confirmDiscovery`, and `gate.mode == "core_gate"`): Use the script's exact `question` and `options`.
-   - **Skill Preview Gates** (`gate.mode == "skill_preview"`, e.g. `docs-spec`, `plan-edit`, `git-commit`): Read the gate skill's `SKILL.md` (`step.skillPath`), run its read-only inspection/preview first (never mutate files or commit before approval), and build `ask_question` using:
-     - `question`: `<gate.questionPrefix> — <concise prompt from skill>` (keeps the `[Task] ● Stage [skill]` tag in the header).
-     - `options`: **1–2 primary action choices adapted from that skill's `SKILL.md`** (omit `Edit`/`Revise`/`Cancel` duplicates since `Write-in` edits in-place and `controlOptions` already has Skip/Back/Exit; e.g. for `git-commit`: `["✅ Approve & Commit", "🔀 Merge Commits"]`; for `plan-edit`: `["✅ Approve Plan"]`) **followed by `gate.controlOptions`** (`⏭️ Skip <skill>`, `🔙 Back...` / `❌ Cancel Task`, `🛑 Exit`).
-   - **Skill Action Gates** (`gate.mode == "skill_action"`, e.g. `agent-browser` or heavy E2E checks): Present `gate.preQuestion` + `gate.preOptions` (`▶️ Run <skill>` | `⏭️ Skip <skill>` | ...) **before** running heavy checks. On `▶️ Run`, execute the skill, report findings, and present `gate.postQuestion` + `gate.postOptions` (`➡️ Next...` / `✅ Done`, `🔧 Fix Issues (Back to Implement)` → `goto --step implement`, `🔄 Re-run <skill>`, `🛑 Exit`).
+   - **Skill Preview Gates** (`gate.mode == "skill_preview"`): Execute the skill's `SKILL.md` up to its confirmation point (if the skill asks clarifying questions first, ask them via `ask_question` while staying in the current step; if it creates a request alignment doc, record `update --request-doc <path>`). Then call `ask_question` with:
+     - `question`: `<gate.questionPrefix> — <concise confirmation prompt from skill>`
+     - `options`: **1–2 primary action choices adapted from that skill's `SKILL.md`** (omit redundant `Edit`/`Revise`/`Cancel` buttons since `Write-in` edits in-place and `controlOptions` provides Skip/Back/Exit) **followed by `gate.controlOptions`**.
+   - **Skill Action Gates** (`gate.mode == "skill_action"`): Present `gate.preQuestion` + `gate.preOptions` (`▶️ Run <skill>` | `⏭️ Skip <skill>` | ...) **before** running heavy checks. On `▶️ Run`, execute the skill, report findings, and present `gate.postQuestion` + `gate.postOptions` (`➡️ Next...` / `✅ Done`, `🔧 Fix Issues (Back to Implement)` → `goto --step implement`, `🔄 Re-run <skill>`, `🛑 Exit`).
 
 ## 2. Entry & Auto-Discovery (`menu`)
 
 1. Run `workflow_state.py menu`.
 2. **If `discoveredSkills` or `unclassifiedSkills` is present**:
    - For each skill lacking `suggested` metadata, read its `SKILL.md` (`skillPath`) and classify:
-     - `stage`: `requirements` | `plan` | `implement` | `verify` | `finalize` (`verify` = test/review/E2E before shipping; `finalize` = commit/PR/changelog/release after verification).
-     - `kind`: `gate` (interactive step/checkpoint with user confirmation or execution) | `rule` (architecture/coding guidelines applied during `plan` and `implement`).
-     - `gateMode` (for `gate` only): `preview` (cheap read/plan first, confirm before mutating) | `action` (ask `▶️ Run` before launching heavy checks).
-     - `order`: integer priority within the stage (e.g. `git-commit` = `10`, PR creation = `20`).
-   - Display a concise list of detected project skills with their proposed `stage` and `[gate]`/`[rule]` role, then call `ask_question` with `discoveryGate` (`Write-in` adjusts stages/kinds).
+     - `stage`: `requirements` | `plan` | `implement` | `verify` | `finalize` (`verify` = test/review/E2E checks before shipping; `finalize` = commit/PR/changelog/release actions after verification).
+     - `kind`: `gate` (interactive checkpoint with user confirmation or execution) | `rule` (architecture/coding guidelines applied inside `plan` and `implement`).
+     - `gateMode` (for `gate` only): `preview` (prepare/create stage preview or artifacts first, confirm before gated action) | `action` (ask `▶️ Run` before launching heavy checks).
+     - `order`: integer priority within the same stage (lower runs earlier, e.g. `10` then `20`).
+   - Show the detected project skills with their proposed `stage` and `[gate]`/`[rule]` role, then call `ask_question` with `discoveryGate` (`Write-in` adjusts stages/kinds).
    - On `✅ Enable Suggested` (or adjusted specs), run `bind-skill --specs <name:stage:kind:gateMode:order ...>`; on `⏭️ Ignore New Skills`, run `bind-skill --specs <...> --disable` (persists `enabled: false` so `/workflow` won't re-prompt). Immediately re-run `menu` and present the main menu.
 3. Otherwise present `menu` (`question`/`options`). On `👉 Resume`, run `workflow_state.py current` and resume directly at the active step without redoing completed stages. On `🧹 Discard Task`, run `complete`, then `menu`.
 
 ## 3. 5-Stage Dynamic Task Flow
 
 1. On `🚀 Implement`, `🐛 Fix Bug`, or `🔁 Refactor Code`: if the task isn't specified yet, ask `gate task`.
-2. Run `workflow_state.py skills`, inspect the bound skills' descriptions against the task & tech stack, and pick relevant `--active-skills` vs. irrelevant `--skipped-skills` (`Refactor Code` skips `requirements` skills unless specs change).
-3. Run `start --mode "<mode>" --title "<title>" --active-skills <...> --skipped-skills <...>`. This constructs the task's dynamic pipeline across `requirements` → `plan` → `implement` → `verify` → `finalize` (always keeping `plan` and `implement` core gates, omitting empty optional stages, and loading `implement` `rule` skills during `plan` as well).
+2. Run `workflow_state.py skills`, inspect bound skills' descriptions against the task & tech stack, and select relevant `--active-skills` vs. irrelevant `--skipped-skills` (`Refactor Code` skips `requirements` skills unless specs change).
+3. Run `start --mode "<mode>" --title "<title>" --active-skills <...> --skipped-skills <...>`. This builds the task's pipeline across `requirements` → `plan` → `implement` → `verify` → `finalize` (keeping `plan` and `implement` core gates, omitting empty optional stages, and inheriting `implement` `rule` skills during `plan`).
 4. **Execute each step**:
-   - Print `bannerText`, read every `SKILL.md` in `usingSkills`, and execute the current stage (`plan` drafts the plan without editing project code; `implement` applies code edits following `usingSkills` rules and summarizes changes; `verify`/`finalize` run sequential skill gates such as `agent-browser` then `git-commit`).
-   - Call `ask_question` according to §1.3:
-     - **Approve / Next**: For `skill_preview` gates that perform a post-approval mutation (e.g. `git-commit` running `git add` & `git commit`), execute that mutation now and show its summary, then run `workflow_state.py advance`. (For `plan` / `requirements` preview gates or `implement` `➡️ Next`, run `workflow_state.py advance` directly and begin the returned next step in the same turn!)
-     - **`⏭️ Skip <skill>`**: Run `workflow_state.py advance --skip` and immediately present the returned next step (or `menu` if `completed: true`).
-     - **`✅ Done (Skip remaining)`** (at `implement`): Run `workflow_state.py complete`, then `menu` + `ask_question`.
+   - Print `bannerText`, read every `SKILL.md` in `usingSkills`, and execute the current stage (`plan` prepares the plan without editing source code; `implement` applies code changes following `usingSkills` rules and summarizes changes; other stages execute their sequential skill gates).
+   - Call `ask_question` per §1.4:
+     - **Approve / Next**: If the approved `skill_preview` gate has a post-confirmation action defined in its `SKILL.md`, execute that action now and show its result, then run `workflow_state.py advance` and immediately present the returned next step (or `menu` if `completed: true`). Otherwise run `workflow_state.py advance` directly and begin the next step in the same turn.
+     - **`⏭️ Skip <skill>`**: Run `workflow_state.py advance --skip` and present the returned next step (or `menu` if `completed: true`).
+     - **`✅ Done (Skip remaining)`** (at `implement`) or **`❌ Cancel Task`**: Run `workflow_state.py complete`, then `menu` + `ask_question`.
      - **`🔙 Back...` / `🔧 Fix Issues`**: Run `workflow_state.py back` (or `goto --step implement`) and present that step.
-     - **`❌ Cancel Task`**: Run `workflow_state.py complete`, then `menu` + `ask_question`.
-   - Whenever `advance` returns `"completed": true`, show the completion output and immediately call `ask_question` with the returned `menu`.
 
 ## 4. Settings (`🧰 Settings`)
 

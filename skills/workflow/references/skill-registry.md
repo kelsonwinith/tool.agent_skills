@@ -69,7 +69,7 @@ Stores project skill bindings (merged with auto-discovered project-local skills;
 
 - `stage`: `"requirements"` | `"plan"` | `"implement"` | `"verify"` | `"finalize"`
 - `kind`: `"gate"` (interactive checkpoint with self-generated choices) | `"rule"` (guidelines applied inside `plan` / `implement`)
-- `gateMode`: `"preview"` (inspect/propose first, confirm before mutating) | `"action"` (confirm `▶️ Run` before heavy checks) | `null`
+- `gateMode`: `"preview"` (prepare/write spec or plan preview first, confirm before code edits/commits) | `"action"` (confirm `▶️ Run` before heavy checks) | `null`
 - `order`: integer execution order within the same stage (lower runs first; e.g. `git-commit` = `10` before `create-pr` = `20`)
 - `enabled`: `true` | `false` (`false` suppresses auto-discovery re-prompts for ignored/disabled local skills)
 - `source`: GitHub repo (`owner/repo`) for `npx skills add <source> --skill <name> -y`, or `"local"` if already installed on disk.
