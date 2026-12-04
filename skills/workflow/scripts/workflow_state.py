@@ -21,13 +21,23 @@ SKILL_SEARCH_DIRS = [
     Path.home() / ".claude/skills",
 ]
 
-RECOMMENDED_SKILLS = [
+OWN_SKILLS = [
     {"name": "docs-spec", "source": DEFAULT_REPO, "phase": "requirements"},
     {"name": "architect-react-clean", "source": DEFAULT_REPO, "phase": "implement"},
     {"name": "architect-go-hexagonal", "source": DEFAULT_REPO, "phase": "implement"},
     {"name": "plan-edit", "source": DEFAULT_REPO, "phase": "implement"},
     {"name": "git-commit", "source": DEFAULT_REPO, "phase": "verify"},
 ]
+
+EXTERNAL_SKILLS = [
+    {"name": "vercel-react-best-practices", "source": "vercel-labs/agent-skills", "phase": "implement"},
+    {"name": "vercel-composition-patterns", "source": "vercel-labs/agent-skills", "phase": "implement"},
+    {"name": "web-design-guidelines", "source": "vercel-labs/agent-skills", "phase": "implement"},
+    {"name": "agent-browser", "source": "vercel-labs/agent-browser", "phase": "verify"},
+    {"name": "skill-creator", "source": "anthropics/skills", "phase": "implement"},
+]
+
+ALL_KNOWN_SKILLS = {s["name"]: s for s in OWN_SKILLS + EXTERNAL_SKILLS}
 
 MAIN_OPTIONS = ["🚀 Implement", "🐛 Fix Bug", "🔁 Refactor Code", "🧰 Settings", "🛑 Exit"]
 
@@ -36,6 +46,7 @@ GATE_MENUS = {
     "gate1": {"question": "Confirm plan?", "options": ["✅ Approve", "🔙 Go Back"]},
     "gate2": {"question": "Confirm implementation plan?", "options": ["✅ Approve", "🔙 Go Back", "❌ Cancel"]},
     "post": {"question": "Implementation complete. What next?", "options": ["✅ Done", "🛑 Exit"]},
+    "confirmAdd": {"question": "Confirm skill bindings?", "options": ["✅ Approve", "🔙 Go Back"]},
     "settings": {"question": "Workflow Settings", "options": ["➕ Add Skill", "➖ Remove Skill", "🔄 Update Skills", "🔙 Go Back"]},
 }
 
@@ -96,19 +107,26 @@ def cmd_menu() -> dict:
 
 
 def cmd_add_skill(names: list[str], source: str, phase: str | None) -> dict:
-    by_name = {s["name"]: s for s in RECOMMENDED_SKILLS}
+    clean_names = [n for n in names if n and "Skip" not in n]
     cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
     existing = {s.get("name"): s for s in cfg.get("skills", [])}
-    to_install = [n for n in names if source != "local" and not resolve_skill_path(n)]
-    if to_install:
-        subprocess.run(["npx", "skills", "add", source, "--skill", *to_install, "-y"], check=False)
-    for n in names:
-        rec = by_name.get(n, {})
+    by_source: dict[str, list[str]] = {}
+    for item in clean_names:
+        if "=" in item:
+            n, item_phase = item.split("=", 1)
+        else:
+            n, item_phase = item, phase
+        rec = ALL_KNOWN_SKILLS.get(n, {})
+        src = rec.get("source", source)
+        if src != "local" and not resolve_skill_path(n):
+            by_source.setdefault(src, []).append(n)
         existing[n] = {
             "name": n,
-            "source": rec.get("source", source),
-            "phase": phase or rec.get("phase", "implement"),
+            "source": src,
+            "phase": item_phase or rec.get("phase", "implement"),
         }
+    for src, skill_list in by_source.items():
+        subprocess.run(["npx", "skills", "add", src, "--skill", *skill_list, "-y"], check=False)
     cfg["skills"] = list(existing.values())
     write_json(WORKFLOW_CONFIG, cfg)
     return cfg
@@ -217,8 +235,14 @@ def cmd_settings() -> dict:
             "name": name,
             "installed": resolve_skill_path(name) is not None,
         })
-    available = [s["name"] for s in RECOMMENDED_SKILLS if s["name"] not in bound]
-    return {**GATE_MENUS["settings"], "overview": overview, "available": available}
+    own_avail = [s["name"] for s in OWN_SKILLS if s["name"] not in bound]
+    ext_avail = [s["name"] for s in EXTERNAL_SKILLS if s["name"] not in bound]
+    add_prompts = []
+    if own_avail:
+        add_prompts.append({"question": "Add Our Skills?", "options": own_avail + ["⏩ Skip"]})
+    if ext_avail:
+        add_prompts.append({"question": "Add External Recommended Skills?", "options": ext_avail + ["⏩ Skip"]})
+    return {**GATE_MENUS["settings"], "overview": overview, "addPrompts": add_prompts}
 
 
 def cmd_gate(name: str) -> dict:

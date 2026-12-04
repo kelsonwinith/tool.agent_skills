@@ -12,6 +12,16 @@ Presented to the user on first run (when `.agents/workflow.json` does not exist)
 | `plan-edit` | `kelsonwinith/tool.agent_skills` | `implement` | Proposed File Tree preview & confirmation before editing |
 | `git-commit` | `kelsonwinith/tool.agent_skills` | `verify` | Atomic commit splitting & Conventional Commits |
 
+### External Recommended Skills
+
+| Skill Name | Source | Default Phase | Purpose |
+| :--- | :--- | :--- | :--- |
+| `vercel-react-best-practices` | `vercel-labs/agent-skills` | `implement` | React & Next.js performance optimization rules |
+| `vercel-composition-patterns` | `vercel-labs/agent-skills` | `implement` | Scalable React component composition patterns |
+| `web-design-guidelines` | `vercel-labs/agent-skills` | `implement` | Web UI & accessibility design review |
+| `agent-browser` | `vercel-labs/agent-browser` | `verify` | Browser automation for E2E verification |
+| `skill-creator` | `anthropics/skills` | `implement` | Creating and evaluating agent skills |
+
 ---
 
 ## 2. `.agents/workflow.json` Schema
