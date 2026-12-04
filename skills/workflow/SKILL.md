@@ -9,7 +9,7 @@ All state (`.temp/workflow/state.json`), skill discovery, bindings (`.agents/wor
 
 Every bound skill remains completely independent and authoritative for its own workflow, scripts, and stage deliverables. Read and follow each active skill's `SKILL.md` as written, applying **only** these 4 `/workflow` wrapper overrides:
 
-1. **Choice UI Loop Override**: Never end a turn inside `/workflow` with plain text (even when a skill says to wait for user confirmation in chat). Every turn (including right after `bind-skill`, `remove-skill`, `advance`, or `complete`) MUST end by calling `ask_question` / `AskUserQuestion`. The **only** exit is `🛑 Exit`. Freeform `Write-in` / `Other` input answers clarifying questions or revises the current step in-place, then re-presents the active gate.
+1. **Choice UI Loop Override**: Never end a turn inside `/workflow` with plain text. Whenever any active skill says *"wait for user confirmation"*, *"please review"*, or *"ask questions"*, **`/workflow` overrides the delivery channel**: you MUST convert that confirmation or question into an `ask_question` / `AskUserQuestion` call in that **same turn** (including right after `bind-skill`, `remove-skill`, `advance`, or `complete`). The **only** exit is `🛑 Exit`. Freeform `Write-in` / `Other` input **never** exits `/workflow`: answer the question or apply the requested change/revision in-place, then immediately re-present the active menu (`workflow_state.py menu` + `ask_question`) or active gate in that same turn.
 2. **Phase Banner Override**: Whenever a task step is active (`start`, `current`, `advance`, `back`, `goto`), print the returned `bannerText` verbatim at the top of your reply before the skill's output:
    ```markdown
    📍 **Phase: <Stage>** — ✓ <Prev> › ● <Stage> [<skill>] › ○ <Next>
@@ -18,9 +18,9 @@ Every bound skill remains completely independent and authoritative for its own w
 3. **Stage Boundary Override**: Let each skill run its own scripts and create/update its own stage artifacts or documentation files on disk before confirmation whenever its `SKILL.md` instructs to do so. Hold off **only** on the post-confirmation mutation gated by that skill's own confirmation step, and never modify application source code before the `implement` stage.
 4. **Gate Choice Override**:
    - **Core & Menu Gates** (`menu`, `task`, `settings`, `confirmAdd`, `confirmDiscovery`, and `gate.mode == "core_gate"`): Use the script's exact `question` and `options`.
-   - **Skill Preview Gates** (`gate.mode == "skill_preview"`): Execute the skill's `SKILL.md` up to its confirmation point (if the skill asks clarifying questions first, ask them via `ask_question` while staying in the current step; if it creates a request alignment doc, record `update --request-doc <path>`). Then call `ask_question` with:
-     - `question`: `<gate.questionPrefix> — <concise confirmation prompt from skill>`
-     - `options`: **1–2 primary action choices adapted from that skill's `SKILL.md`** (omit redundant `Edit`/`Revise`/`Cancel` buttons since `Write-in` edits in-place and `controlOptions` provides Skip/Back/Exit) **followed by `gate.controlOptions`**.
+   - **Skill Preview Gates** (`gate.mode == "skill_preview"`): Execute the skill's `SKILL.md` up to its confirmation point (if the skill asks clarifying questions first, ask them via `ask_question` while staying in the current step; if it creates a request alignment doc, record `update --request-doc <path>`). Then **always** call `ask_question` (never stop on plain text) using:
+     - `question`: `<gate.questionPrefix> — <concise confirmation prompt from skill>` (or `gate.question`)
+     - `options`: **1–2 primary action choices adapted from that skill's `SKILL.md`** (omit redundant `Edit`/`Revise`/`Cancel` buttons since `Write-in` edits in-place and `controlOptions` provides Skip/Back/Exit) **followed by `gate.controlOptions`** (or `gate.options` directly, e.g. `["✅ Approve", "⏭️ Skip <skill>", "🔙 Back..." / "❌ Cancel Task", "🛑 Exit"]`).
    - **Skill Action Gates** (`gate.mode == "skill_action"`): Present `gate.preQuestion` + `gate.preOptions` (`▶️ Run <skill>` | `⏭️ Skip <skill>` | ...) **before** running heavy checks. On `▶️ Run`, execute the skill, report findings, and present `gate.postQuestion` + `gate.postOptions` (`➡️ Next...` / `✅ Done`, `🔧 Fix Issues (Back to Implement)` → `goto --step implement`, `🔄 Re-run <skill>`, `🛑 Exit`).
 
 ## 2. Entry & Auto-Discovery (`menu`)
@@ -34,7 +34,7 @@ Every bound skill remains completely independent and authoritative for its own w
      - `order`: integer priority within the same stage (lower runs earlier, e.g. `10` then `20`).
    - Show the detected project skills with their proposed `stage` and `[gate]`/`[rule]` role, then call `ask_question` with `discoveryGate` (`Write-in` adjusts stages/kinds).
    - On `✅ Enable Suggested` (or adjusted specs), run `bind-skill --specs <name:stage:kind:gateMode:order ...>`; on `⏭️ Ignore New Skills`, run `bind-skill --specs <...> --disable` (persists `enabled: false` so `/workflow` won't re-prompt). Immediately re-run `menu` and present the main menu.
-3. Otherwise present `menu` (`question`/`options`). On `👉 Resume`, run `workflow_state.py current` and resume directly at the active step without redoing completed stages. On `🧹 Discard Task`, run `complete`, then `menu`.
+3. Otherwise present `menu` (`question`/`options`). On `👉 Resume`, run `workflow_state.py current` and resume directly at the active step without redoing completed stages. On `🧹 Discard Task`, run `complete`, then `menu`. On `Write-in` / `Other` at `menu` (e.g. asking a question), answer or handle the request, then immediately re-run `workflow_state.py menu` and call `ask_question` with the main menu.
 
 ## 3. 5-Stage Dynamic Task Flow
 

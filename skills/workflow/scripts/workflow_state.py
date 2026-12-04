@@ -641,17 +641,20 @@ def build_step_payload(state: dict) -> dict:
         }
     else:
         sk = node["skill"]
+        control_opts = [f"⏭️ Skip {sk}", back_opt, "🛑 Exit"]
         gate = {
             "mode": "skill_preview",
             "questionPrefix": q_prefix,
-            "defaultQuestion": f"{q_prefix} — Confirm `{sk}`?",
-            "controlOptions": [f"⏭️ Skip {sk}", back_opt, "🛑 Exit"],
-            "fallbackOptions": ["✅ Approve", f"⏭️ Skip {sk}", back_opt, "🛑 Exit"],
+            "question": f"{q_prefix} — Confirm `{sk}`?",
+            "options": ["✅ Approve", *control_opts],
+            "controlOptions": control_opts,
             "instruction": (
                 f"Read `{sk}` SKILL.md and follow its instructions up to its confirmation point (create/update any "
                 f"stage-owned files or artifacts it specifies; hold off only on its post-confirmation action and never "
-                f"edit application source code before `implement`), then call ask_question with "
-                f"`{q_prefix} — <concise skill prompt>` and 1-2 primary action choices from `{sk}` + controlOptions."
+                f"edit application source code before `implement`). REQUIRED: NEVER end this turn with plain text—even "
+                f"if `{sk}` says 'wait for confirmation' or 'please review', you MUST call ask_question as your final "
+                f"tool call using `{q_prefix} — <concise prompt>` and 1-2 primary choices from `{sk}` + controlOptions "
+                f"(or `gate.question` and `gate.options` directly)."
             ),
         }
 

@@ -168,6 +168,8 @@ class WorkflowStateTests(unittest.TestCase):
         self.assertNotIn("Skipped", s0["bannerText"])
         self.assertEqual(s0["gate"]["mode"], "skill_preview")
         self.assertEqual(s0["gate"]["questionPrefix"], "[Add Avatar] ● Plan [plan-edit]")
+        self.assertIn("✅ Approve", s0["gate"]["options"])
+        self.assertIn("🛑 Exit", s0["gate"]["options"])
 
         # Step 1: Implement core gate points directly to Verify (agent-browser)
         s1 = run_wf(self.proj, self.home, "advance")
