@@ -85,45 +85,31 @@ def cmd_menu() -> dict:
         phase = active.get("phase", "phase1")
         label = f"👉 Resume: {active.get('title', 'Task')} ({phase})"
         options = [label, "🧹 Discard Task"] + options
-    needs_setup = not WORKFLOW_CONFIG.exists()
     out = {
-        "needsSetup": needs_setup,
         "activeTask": active,
         "question": "What would you like to do?",
         "options": options,
     }
     if active and active.get("phase") in ("gate1", "gate2", "post"):
         out["resumeGate"] = active["phase"]
-    if needs_setup:
-        out["setupPrompt"] = {
-            "question": "Install recommended skills?",
-            "options": [s["name"] for s in RECOMMENDED_SKILLS] + ["⏩ Skip"],
-        }
     return out
 
 
-def cmd_setup(names: list[str]) -> dict:
+def cmd_add_skill(names: list[str], source: str, phase: str | None) -> dict:
     by_name = {s["name"]: s for s in RECOMMENDED_SKILLS}
-    selected = [by_name[n] for n in names if n in by_name]
-    to_install = [s for s in selected if not resolve_skill_path(s["name"])]
-    if to_install:
-        skill_args = [s["name"] for s in to_install]
-        subprocess.run(
-            ["npx", "skills", "add", DEFAULT_REPO, "--skill", *skill_args, "-y"],
-            check=False,
-        )
-    cfg = {"skills": selected}
-    write_json(WORKFLOW_CONFIG, cfg)
-    return cfg
-
-
-def cmd_add_skill(name: str, source: str, phase: str) -> dict:
-    if source != "local" and not resolve_skill_path(name):
-        subprocess.run(["npx", "skills", "add", source, "--skill", name, "-y"], check=False)
     cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
-    skills = [s for s in cfg.get("skills", []) if s.get("name") != name]
-    skills.append({"name": name, "source": source, "phase": phase})
-    cfg["skills"] = skills
+    existing = {s.get("name"): s for s in cfg.get("skills", [])}
+    to_install = [n for n in names if source != "local" and not resolve_skill_path(n)]
+    if to_install:
+        subprocess.run(["npx", "skills", "add", source, "--skill", *to_install, "-y"], check=False)
+    for n in names:
+        rec = by_name.get(n, {})
+        existing[n] = {
+            "name": n,
+            "source": rec.get("source", source),
+            "phase": phase or rec.get("phase", "implement"),
+        }
+    cfg["skills"] = list(existing.values())
     write_json(WORKFLOW_CONFIG, cfg)
     return cfg
 
@@ -135,13 +121,40 @@ def cmd_remove_skill(name: str) -> dict:
     return cfg
 
 
+STEPS = [
+    ("phase1", "Requirements"),
+    ("phase2", "Plan"),
+    ("phase3", "Execute"),
+    ("post", "Verify"),
+]
+
+PHASE_TO_STEP = {
+    "phase1": 0,
+    "gate1": 0,
+    "phase2": 1,
+    "gate2": 1,
+    "phase3": 2,
+    "post": 3,
+    "verify": 3,
+}
+
+
+def step_bar(phase: str | None) -> str:
+    idx = PHASE_TO_STEP.get(phase or "phase1", 0)
+    parts = []
+    for i, (_, label) in enumerate(STEPS):
+        icon = "✓" if i < idx else ("●" if i == idx else "○")
+        parts.append(f"{icon} {label}")
+    return " › ".join(parts)
+
+
 def cmd_start(mode: str, title: str, phase: str) -> dict:
     state = {
         "activeTask": {"mode": mode, "title": title, "phase": phase, "stack": None, "requestDoc": None},
         "updatedAt": now_iso(),
     }
     write_json(WORKFLOW_STATE, state)
-    return state
+    return {**state, "stepBar": step_bar(phase)}
 
 
 def cmd_update(phase: str | None, stack: str | None, request_doc: str | None) -> dict:
@@ -156,7 +169,7 @@ def cmd_update(phase: str | None, stack: str | None, request_doc: str | None) ->
     state["activeTask"] = active
     state["updatedAt"] = now_iso()
     write_json(WORKFLOW_STATE, state)
-    return state
+    return {**state, "stepBar": step_bar(active.get("phase"))}
 
 
 def cmd_complete() -> dict:
@@ -175,6 +188,35 @@ def cmd_skills(phase: str) -> dict:
     return {"phase": phase, "skills": matched}
 
 
+def cmd_settings() -> dict:
+    cfg = read_json(WORKFLOW_CONFIG, {"skills": []})
+    overview = {"requirements": [], "implement": [], "verify": []}
+    bound = set()
+    for entry in cfg.get("skills", []):
+        phase = entry.get("phase", "implement")
+        name = entry.get("name", "")
+        bound.add(name)
+        overview.setdefault(phase, []).append({
+            "name": name,
+            "installed": resolve_skill_path(name) is not None,
+        })
+    available = [s["name"] for s in RECOMMENDED_SKILLS if s["name"] not in bound]
+    return {**GATE_MENUS["settings"], "overview": overview, "available": available}
+
+
+def cmd_gate(name: str) -> dict:
+    if name == "settings":
+        return cmd_settings()
+    out = dict(GATE_MENUS[name])
+    if name in ("gate1", "gate2", "post"):
+        state = read_json(WORKFLOW_STATE, {"activeTask": None})
+        title = (state.get("activeTask") or {}).get("title")
+        bar = step_bar(name)
+        prefix = f"[{title}] {bar}" if title else bar
+        out["question"] = f"{prefix} — {out['question']}"
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Workflow state & menu helper")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -183,13 +225,10 @@ def main() -> None:
     sub.add_parser("complete")
     sub.add_parser("reset")
 
-    p_setup = sub.add_parser("setup")
-    p_setup.add_argument("--skills", nargs="*", default=[])
-
     p_add = sub.add_parser("add-skill")
-    p_add.add_argument("--name", required=True)
+    p_add.add_argument("--names", nargs="+", required=True)
     p_add.add_argument("--source", default=DEFAULT_REPO)
-    p_add.add_argument("--phase", required=True, choices=["requirements", "implement", "verify"])
+    p_add.add_argument("--phase", choices=["requirements", "implement", "verify"])
 
     p_rm = sub.add_parser("remove-skill")
     p_rm.add_argument("--name", required=True)
@@ -213,14 +252,13 @@ def main() -> None:
     args = parser.parse_args()
     handlers = {
         "menu": cmd_menu,
-        "setup": lambda: cmd_setup(args.skills),
-        "add-skill": lambda: cmd_add_skill(args.name, args.source, args.phase),
+        "add-skill": lambda: cmd_add_skill(args.names, args.source, args.phase),
         "remove-skill": lambda: cmd_remove_skill(args.name),
         "start": lambda: cmd_start(args.mode, args.title, args.phase),
         "update": lambda: cmd_update(args.phase, args.stack, args.request_doc),
         "complete": cmd_complete,
         "reset": cmd_complete,
-        "gate": lambda: GATE_MENUS[args.name],
+        "gate": lambda: cmd_gate(args.name),
         "skills": lambda: cmd_skills(args.phase),
     }
     print(json.dumps(handlers[args.cmd](), indent=2, ensure_ascii=False))
