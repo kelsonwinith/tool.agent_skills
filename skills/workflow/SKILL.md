@@ -20,8 +20,8 @@ Every bound skill remains completely independent and authoritative for its own w
    - **Core & Menu Gates** (`menu`, `task`, `settings`, `confirmAdd`, `confirmDiscovery`, and `gate.mode == "core_gate"`): Use the script's exact `question` and `options`.
    - **Skill Preview Gates** (`gate.mode == "skill_preview"`): Execute the skill's `SKILL.md` up to its confirmation point (if the skill asks clarifying questions first, ask them via `ask_question` while staying in the current step; if it creates a request alignment doc, record `update --request-doc <path>`). Then **always** call `ask_question` (never stop on plain text) using:
      - `question`: `<gate.questionPrefix> — <concise confirmation prompt from skill>` (or `gate.question`)
-     - `options`: **1–2 primary action choices adapted from that skill's `SKILL.md`** (omit redundant `Edit`/`Revise`/`Cancel` buttons since `Write-in` edits in-place and `controlOptions` provides Skip/Back/Exit) **followed by `gate.controlOptions`** (or `gate.options` directly, e.g. `["✅ Approve", "⏭️ Skip <skill>", "🔙 Back..." / "❌ Cancel Task", "🛑 Exit"]`).
-   - **Skill Action Gates** (`gate.mode == "skill_action"`): Present `gate.preQuestion` + `gate.preOptions` (`▶️ Run <skill>` | `⏭️ Skip <skill>` | ...) **before** running heavy checks. On `▶️ Run`, execute the skill, report findings, and present `gate.postQuestion` + `gate.postOptions` (`➡️ Next...` / `✅ Done`, `🔧 Fix Issues (Back to Implement)` → `goto --step implement`, `🔄 Re-run <skill>`, `🛑 Exit`).
+     - `options`: **1–2 primary action choices adapted from that skill's `SKILL.md`** (omit redundant `Edit`/`Revise`/`Cancel` buttons since `Write-in` edits in-place and `controlOptions` provides Skip/Back/Exit) **followed by `gate.controlOptions`** (or `gate.options` directly, e.g. `["✅ Approve", "⏩ Skip <skill>", "🔙 Back..." / "❌ Cancel Task", "🛑 Exit"]`).
+   - **Skill Action Gates** (`gate.mode == "skill_action"`): Present `gate.preQuestion` + `gate.preOptions` (`⚡ Run <skill>` | `⏩ Skip <skill>` | ...) **before** running heavy checks. On `⚡ Run`, execute the skill, report findings, and present `gate.postQuestion` + `gate.postOptions` (`👉 Next...` / `✅ Done`, `🔧 Fix Issues (Back to Implement)` → `goto --step implement`, `🔄 Re-run <skill>`, `🛑 Exit`).
 
 ## 2. Entry & Auto-Discovery (`menu`)
 
@@ -30,10 +30,10 @@ Every bound skill remains completely independent and authoritative for its own w
    - For each skill lacking `suggested` metadata, read its `SKILL.md` (`skillPath`) and classify:
      - `stage`: `requirements` | `plan` | `implement` | `verify` | `finalize` (`verify` = test/review/E2E checks before shipping; `finalize` = commit/PR/changelog/release actions after verification).
      - `kind`: `gate` (interactive checkpoint with user confirmation or execution) | `rule` (architecture/coding guidelines applied inside `plan` and `implement`).
-     - `gateMode` (for `gate` only): `preview` (prepare/create stage preview or artifacts first, confirm before gated action) | `action` (ask `▶️ Run` before launching heavy checks).
+     - `gateMode` (for `gate` only): `preview` (prepare/create stage preview or artifacts first, confirm before gated action) | `action` (ask `⚡ Run` before launching heavy checks).
      - `order`: integer priority within the same stage (lower runs earlier, e.g. `10` then `20`).
    - Show the detected project skills with their proposed `stage` and `[gate]`/`[rule]` role, then call `ask_question` with `discoveryGate` (`Write-in` adjusts stages/kinds).
-   - On `✅ Enable Suggested` (or adjusted specs), run `bind-skill --specs <name:stage:kind:gateMode:order ...>`; on `⏭️ Ignore New Skills`, run `bind-skill --specs <...> --disable` (persists `enabled: false` so `/workflow` won't re-prompt). Immediately re-run `menu` and present the main menu.
+   - On `✅ Enable Suggested` (or adjusted specs), run `bind-skill --specs <name:stage:kind:gateMode:order ...>`; on `⏩ Ignore New Skills`, run `bind-skill --specs <...> --disable` (persists `enabled: false` so `/workflow` won't re-prompt). Immediately re-run `menu` and present the main menu.
 3. Otherwise present `menu` (`question`/`options`). On `👉 Resume`, run `workflow_state.py current` and resume directly at the active step without redoing completed stages. On `🧹 Discard Task`, run `complete`, then `menu`. On `Write-in` / `Other` at `menu` (e.g. asking a question), answer or handle the request, then immediately re-run `workflow_state.py menu` and call `ask_question` with the main menu.
 
 ## 3. 5-Stage Dynamic Task Flow
@@ -45,7 +45,7 @@ Every bound skill remains completely independent and authoritative for its own w
    - Print `bannerText`, read every `SKILL.md` in `usingSkills`, and execute the current stage (`plan` prepares the plan without editing source code; `implement` applies code changes following `usingSkills` rules and summarizes changes; other stages execute their sequential skill gates).
    - Call `ask_question` per §1.4:
      - **Approve / Next**: If the approved `skill_preview` gate has a post-confirmation action defined in its `SKILL.md`, execute that action now and show its result, then run `workflow_state.py advance` and immediately present the returned next step (or `menu` if `completed: true`). Otherwise run `workflow_state.py advance` directly and begin the next step in the same turn.
-     - **`⏭️ Skip <skill>`**: Run `workflow_state.py advance --skip` and present the returned next step (or `menu` if `completed: true`).
+     - **`⏩ Skip <skill>`**: Run `workflow_state.py advance --skip` and present the returned next step (or `menu` if `completed: true`).
      - **`✅ Done (Skip remaining)`** (at `implement`) or **`❌ Cancel Task`**: Run `workflow_state.py complete`, then `menu` + `ask_question`.
      - **`🔙 Back...` / `🔧 Fix Issues`**: Run `workflow_state.py back` (or `goto --step implement`) and present that step.
 
@@ -53,5 +53,5 @@ Every bound skill remains completely independent and authoritative for its own w
 
 Run `gate settings`, display `overview` grouped across the 5 stages (`requirements`, `plan`, `implement`, `verify`, `finalize`) with `[gate]`/`[rule]` and status tags, and **immediately call `ask_question`** with `gate settings` in a loop until `🔙 Go Back` (which returns to `menu`):
 - **`➕ Add / Enable Skill`**: Present `addPrompts` (`Installed Skills (Local / Global)`, `Recommended Workflow Skills`, `External Recommended Skills`; `Write-in` accepts `npx skills add <repo> --skill <name>` or skill names). Classify each chosen skill (`stage:kind:gateMode:order`), show the binding preview + `gate confirmAdd` (`Write-in` adjusts stage/kind), run `bind-skill --specs <...> [--source <repo>]`, then immediately re-run `gate settings` + `ask_question`.
-- **`⚙️ Configure Skill`**: Let the user pick a bound skill via `ask_question`, adjust its `stage`, `kind` (`gate`/`rule`), `gateMode`, `order`, or re-enable it via `bind-skill`, then re-run `gate settings` + `ask_question`.
+- **`🔧 Configure Skill`**: Let the user pick a bound skill via `ask_question`, adjust its `stage`, `kind` (`gate`/`rule`), `gateMode`, `order`, or re-enable it via `bind-skill`, then re-run `gate settings` + `ask_question`.
 - **`➖ Remove / Disable Skill` / `🔄 Update Skills`**: Run `remove-skill --name <n>` (disables local skills so auto-discovery won't re-prompt; pass `--uninstall` only if asked to delete from disk) or `npx skills update -p -y`, then immediately re-run `gate settings` + `ask_question`.

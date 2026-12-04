@@ -63,13 +63,13 @@ STATIC_GATES = {
     "confirmAdd": {"question": "Confirm skill bindings?", "options": ["✅ Approve", "🔙 Go Back"]},
     "confirmDiscovery": {
         "question": "New project skill(s) detected. Enable in /workflow?",
-        "options": ["✅ Enable Suggested", "⏭️ Ignore New Skills", "🛑 Exit"],
+        "options": ["✅ Enable Suggested", "⏩ Ignore New Skills", "🛑 Exit"],
     },
     "settings": {
         "question": "Workflow Settings",
         "options": [
             "➕ Add / Enable Skill",
-            "⚙️ Configure Skill",
+            "🔧 Configure Skill",
             "➖ Remove / Disable Skill",
             "🔄 Update Skills",
             "🔙 Go Back",
@@ -607,7 +607,7 @@ def build_step_payload(state: dict) -> dict:
     q_prefix = f"[{title}] {prefix_core}" if title else prefix_core
 
     back_opt = f"🔙 Back to {step_short_label(prev_node)}" if prev_node else "❌ Cancel Task"
-    next_opt = f"➡️ Next: {step_short_label(next_node)}" if next_node else "✅ Done"
+    next_opt = f"👉 Next: {step_short_label(next_node)}" if next_node else "✅ Done"
 
     if node["kind"] == "core_gate":
         if node["stage"] == "implement":
@@ -635,13 +635,13 @@ def build_step_payload(state: dict) -> dict:
             "mode": "skill_action",
             "questionPrefix": q_prefix,
             "preQuestion": f"{q_prefix} — Run `{sk}` verification?",
-            "preOptions": [f"▶️ Run {sk}", f"⏭️ Skip {sk}", back_opt, "🛑 Exit"],
+            "preOptions": [f"⚡ Run {sk}", f"⏩ Skip {sk}", back_opt, "🛑 Exit"],
             "postQuestion": f"{q_prefix} — `{sk}` finished. What next?",
             "postOptions": [next_opt, "🔧 Fix Issues (Back to Implement)", f"🔄 Re-run {sk}", "🛑 Exit"],
         }
     else:
         sk = node["skill"]
-        control_opts = [f"⏭️ Skip {sk}", back_opt, "🛑 Exit"]
+        control_opts = [f"⏩ Skip {sk}", back_opt, "🛑 Exit"]
         gate = {
             "mode": "skill_preview",
             "questionPrefix": q_prefix,

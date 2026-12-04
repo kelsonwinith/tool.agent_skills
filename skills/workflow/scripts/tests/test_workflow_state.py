@@ -176,14 +176,14 @@ class WorkflowStateTests(unittest.TestCase):
         self.assertEqual(s1["step"]["id"], "implement")
         self.assertEqual([u["name"] for u in s1["usingSkills"]], ["architect-react-clean"])
         self.assertEqual(s1["gate"]["mode"], "core_gate")
-        self.assertEqual(s1["gate"]["options"][0], "➡️ Next: Verify (agent-browser)")
+        self.assertEqual(s1["gate"]["options"][0], "👉 Next: Verify (agent-browser)")
 
         # Step 2: Verify [agent-browser] action gate
         s2 = run_wf(self.proj, self.home, "advance")
         self.assertEqual(s2["step"]["id"], "verify:agent-browser")
         self.assertEqual(s2["gate"]["mode"], "skill_action")
-        self.assertEqual(s2["gate"]["preOptions"][0], "▶️ Run agent-browser")
-        self.assertEqual(s2["gate"]["postOptions"][0], "➡️ Next: Finalize (git-commit)")
+        self.assertEqual(s2["gate"]["preOptions"][0], "⚡ Run agent-browser")
+        self.assertEqual(s2["gate"]["postOptions"][0], "👉 Next: Finalize (git-commit)")
 
         # Simulate Fix Issues -> goto implement, then advance back and skip agent-browser
         back_impl = run_wf(self.proj, self.home, "goto", "--step", "implement")
