@@ -71,6 +71,41 @@ DECISION_TEMPLATE = """# ADR-{number}: {title}
 - **Negative / Trade-offs**: [Complexity, migration cost, limitations]
 """
 
+REQUEST_TEMPLATE = """# Request {number}: {title}
+
+**Date**: {date}
+
+## 1. Overview
+[1-2 sentence plain summary of the requested feature or change.]
+
+## 2. Comparison Table
+| Area / Context | Before (Current) | After (Proposed) | Document Reference |
+| :--- | :--- | :--- | :--- |
+| [Feature / Area] | [Existing behavior or None] | [Target behavior] | `docs/features/...` |
+
+## 3. Flow Comparison
+
+### Current Flow
+```mermaid
+flowchart TD
+    Start([Trigger]) --> Existing[Current Behavior]
+```
+
+### Proposed Flow
+```mermaid
+flowchart TD
+    classDef added fill:#064e3b,stroke:#34d399,stroke-width:3px,color:#ffffff;
+    classDef changed fill:#78350f,stroke:#fbbf24,stroke-width:3px,color:#ffffff;
+
+    Start([Trigger]) --> Updated[Updated Behavior]:::changed
+    Updated --> NewStep[New Validation / Action]:::added
+```
+
+## 4. Conflict Check
+- **Audited Specs**: [List checked `docs/features/*.md` and `docs/context.md`]
+- **Result**: [No conflicts / Resolved conflicts]
+"""
+
 GENERIC_TEMPLATE = """# {title}
 
 **Document Version**: 0.1.0  
@@ -136,6 +171,12 @@ def main() -> int:
             number=number_str,
             title=title,
             status="Proposed" if args.status == "Draft" else "Accepted",
+        )
+    elif args.subfolder == "requests":
+        content = REQUEST_TEMPLATE.format(
+            number=number_str,
+            title=title,
+            date=today,
         )
     else:
         content = GENERIC_TEMPLATE.format(

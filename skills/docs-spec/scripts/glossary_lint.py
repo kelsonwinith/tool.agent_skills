@@ -29,7 +29,7 @@ import re
 import sys
 from pathlib import Path
 
-LANGUAGE_RE = re.compile(r"^#{1,3}\s+Language\b", re.IGNORECASE | re.MULTILINE)
+LANGUAGE_RE = re.compile(r"^#{1,3}\s+(?:Canonical\s+)?Language\b", re.IGNORECASE | re.MULTILINE)
 MAX_MEANING_CHARS = 300
 SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "vendor", "__pycache__"}
 TEXT_SUFFIXES = {".md", ".txt", ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".java", ".rb"}

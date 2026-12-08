@@ -44,6 +44,16 @@ class InitAndLintTests(unittest.TestCase):
             lint = run("docs_lint.py", str(docs))
             self.assertEqual(lint.returncode, 0, lint.stdout + lint.stderr)
 
+            # init_docs context.md passes glossary_lint cleanly with zero warnings
+            g_lint = run("glossary_lint.py", str(docs / "context.md"))
+            self.assertEqual(g_lint.returncode, 0, g_lint.stdout + g_lint.stderr)
+            self.assertNotIn("WARN", g_lint.stdout)
+
+            # --require-features fails when only 001-example-feature.md exists (prevents requests-only bug!)
+            req_lint = run("docs_lint.py", str(docs), "--require-features")
+            self.assertEqual(req_lint.returncode, 1)
+            self.assertIn("no real feature specifications found", req_lint.stdout)
+
     def test_docs_lint_flags_unauthorized_root_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             docs = Path(tmp) / "docs"
@@ -80,6 +90,33 @@ class NewDocTests(unittest.TestCase):
             self.assertIn("**Document Version**", feature_text)
             self.assertIn("```mermaid", feature_text)
             self.assertIn("Conflict & Overlap Check", feature_text)
+
+            # Unfilled template placeholders fail docs_lint until filled in
+            unfilled_lint = run("docs_lint.py", str(docs), "--require-features")
+            self.assertEqual(unfilled_lint.returncode, 1)
+            self.assertIn("unfilled template placeholder", unfilled_lint.stdout)
+
+            # Filling placeholders makes --require-features pass
+            for fname in ("002-auth.md", "003-checkout.md"):
+                fp = docs / "features" / fname
+                filled = (
+                    fp.read_text()
+                    .replace("[Primary functional requirement]", "Users authenticate via JWT.")
+                    .replace("[Secondary requirement or constraint]", "Tokens expire after 24h.")
+                    .replace("[List related features under docs/features/]", "None.")
+                    .replace("[Verify no contradictory business rules or state conflicts]", "No conflicts.")
+                )
+                fp.write_text(filled)
+            filled_lint = run("docs_lint.py", str(docs), "--require-features")
+            self.assertEqual(filled_lint.returncode, 0, filled_lint.stdout + filled_lint.stderr)
+
+            # Requests template scaffolding works and stays ignored by docs_lint
+            req_res = run("new_doc.py", "requests", "add-auth", "--docs", str(docs))
+            self.assertEqual(req_res.returncode, 0, req_res.stderr)
+            req_text = (docs / "requests/001-add-auth.md").read_text()
+            self.assertIn("## 2. Comparison Table", req_text)
+            self.assertIn("classDef added", req_text)
+            self.assertEqual(run("docs_lint.py", str(docs), "--require-features").returncode, 0)
 
     def test_rejects_bad_name(self):
         with tempfile.TemporaryDirectory() as tmp:

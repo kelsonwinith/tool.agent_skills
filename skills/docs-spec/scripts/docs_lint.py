@@ -29,12 +29,16 @@ FILENAME_RE = re.compile(r"^(\d{3})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 VERSION_RE = re.compile(r"^\*\*Document Version\*\*:\s*\S+", re.MULTILINE)
 STATUS_RE = re.compile(r"^\*\*Status\*\*:\s*(Draft|Active)\b", re.MULTILINE)
 MERMAID_RE = re.compile(r"```mermaid\s+(flowchart|graph|sequenceDiagram|stateDiagram)", re.MULTILINE)
+UNFILLED_PLACEHOLDER_RE = re.compile(
+    r"\[(?:Primary functional requirement|Secondary requirement or constraint|"
+    r"List related features under docs/features/|Verify no contradictory business rules or state conflicts)\]"
+)
 
 ALLOWED_ROOT_FILES = {"readme.md", "context.md", "architecture.md", "summary.md"}
 HEADER_EXEMPT_SUBFOLDERS = {"context", "decisions"}
 
 
-def lint(docs_dir: Path):
+def lint(docs_dir: Path, require_features: bool = False):
     failures = []
     warnings = []
 
@@ -102,6 +106,8 @@ def lint(docs_dir: Path):
                 warnings.append(f"{docs_dir}/{rel}: missing a Mermaid diagram (flowchart/sequence)")
             if "conflict" not in text.lower():
                 warnings.append(f"{docs_dir}/{rel}: missing a cross-feature conflict/overlap check section")
+            if UNFILLED_PLACEHOLDER_RE.search(text):
+                failures.append(f"{docs_dir}/{rel}: contains unfilled template placeholder(s) from new_doc.py")
 
         elif subfolder not in HEADER_EXEMPT_SUBFOLDERS:
             if not VERSION_RE.search(text):
@@ -109,16 +115,35 @@ def lint(docs_dir: Path):
             if not STATUS_RE.search(text):
                 failures.append(f"{docs_dir}/{rel}: missing '**Status**: Draft|Active' header")
 
+    feature_files = list(numbers.get("features", {}).values())
+    has_requests = (docs_dir / "requests").is_dir() and any((docs_dir / "requests").glob("*.md"))
+    if require_features:
+        non_example = [f for f in feature_files if f != "001-example-feature.md"]
+        if not non_example:
+            failures.append(
+                f"{docs_dir}/features: no real feature specifications found "
+                f"(create or update docs/features/<NNN>-<kebab>.md before confirming)"
+            )
+    elif has_requests and not feature_files:
+        warnings.append(
+            f"{docs_dir}/features: docs/requests/ has alignment summaries but docs/features/ is empty"
+        )
+
     return failures, warnings
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("docs_dir", nargs="?", default="docs", help="path to the docs directory (default: docs)")
+    parser.add_argument(
+        "--require-features",
+        action="store_true",
+        help="fail if docs/features/ has no real feature specification (ignores 001-example-feature.md)",
+    )
     args = parser.parse_args()
 
     docs_dir = Path(args.docs_dir)
-    failures, warnings = lint(docs_dir)
+    failures, warnings = lint(docs_dir, require_features=args.require_features)
 
     for warn in warnings:
         print(f"WARN  {warn}")
