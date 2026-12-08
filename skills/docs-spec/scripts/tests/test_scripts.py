@@ -110,13 +110,37 @@ class NewDocTests(unittest.TestCase):
             filled_lint = run("docs_lint.py", str(docs), "--require-features")
             self.assertEqual(filled_lint.returncode, 0, filled_lint.stdout + filled_lint.stderr)
 
-            # Requests template scaffolding works and stays ignored by docs_lint
-            req_res = run("new_doc.py", "requests", "add-auth", "--docs", str(docs))
-            self.assertEqual(req_res.returncode, 0, req_res.stderr)
-            req_text = (docs / "requests/001-add-auth.md").read_text()
-            self.assertIn("## 2. Comparison Table", req_text)
-            self.assertIn("classDef added", req_text)
-            self.assertEqual(run("docs_lint.py", str(docs), "--require-features").returncode, 0)
+            # Default requests template omits Flow Comparison (clean for refactors/renames)
+            req_refactor = run("new_doc.py", "requests", "rename-order-vars", "--docs", str(docs))
+            self.assertEqual(req_refactor.returncode, 0, req_refactor.stderr)
+            refactor_text = (docs / "requests/001-rename-order-vars.md").read_text()
+            self.assertIn("## 2. Comparison Table", refactor_text)
+            self.assertNotIn("Flow Comparison", refactor_text)
+            self.assertNotIn("```mermaid", refactor_text)
+
+            # --with-flow includes Flow Comparison when user/interaction flow changes
+            req_flow = run("new_doc.py", "requests", "add-auth-flow", "--docs", str(docs), "--with-flow")
+            self.assertEqual(req_flow.returncode, 0, req_flow.stderr)
+            flow_text = (docs / "requests/002-add-auth-flow.md").read_text()
+            self.assertIn("## 3. Flow Comparison", flow_text)
+            self.assertIn("classDef added", flow_text)
+
+            # --no-flow feature omits Logic Flowchart and passes docs_lint with zero warnings
+            no_flow = run("new_doc.py", "features", "data-retention", "--docs", str(docs), "--no-flow", "--status", "Active")
+            self.assertEqual(no_flow.returncode, 0, no_flow.stderr)
+            nf_path = docs / "features/004-data-retention.md"
+            nf_text = nf_path.read_text()
+            self.assertNotIn("Logic Flowchart", nf_text)
+            nf_path.write_text(
+                nf_text
+                .replace("[Primary functional requirement]", "Retain audit logs for 90 days.")
+                .replace("[Secondary requirement or constraint]", "Purge expired logs nightly.")
+                .replace("[List related features under docs/features/]", "None.")
+                .replace("[Verify no contradictory business rules or state conflicts]", "No conflicts.")
+            )
+            clean_lint = run("docs_lint.py", str(docs), "--require-features")
+            self.assertEqual(clean_lint.returncode, 0, clean_lint.stdout + clean_lint.stderr)
+            self.assertNotIn("WARN", clean_lint.stdout)
 
     def test_rejects_bad_name(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -23,15 +23,7 @@ NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 NUMBERED_RE = re.compile(r"^(\d{3})-")
 VALID_STATUS = ("Draft", "Active")
 
-FEATURE_TEMPLATE = """# {number}: {title}
-
-**Document Version**: 0.1.0  
-**Status**: {status}  
-**Last Modified**: {date}
-
-## 1. Purpose & Scope
-A concise 1-2 sentence description of what this feature achieves and what is explicitly out of scope.
-
+FEATURE_FLOW_SECTION = """
 ## 2. Logic Flowchart
 ```mermaid
 flowchart TD
@@ -40,12 +32,22 @@ flowchart TD
     Check -->|No| Fail[Return Error]
     Execute --> Done([Complete])
 ```
+"""
 
-## 3. Requirements & Rules
+FEATURE_TEMPLATE = """# {number}: {title}
+
+**Document Version**: 0.1.0  
+**Status**: {status}  
+**Last Modified**: {date}
+
+## 1. Purpose & Scope
+A concise 1-2 sentence description of what this feature achieves and what is explicitly out of scope.
+{flow_section}
+## {req_num}. Requirements & Rules
 - **FR-001**: [Primary functional requirement]
 - **FR-002**: [Secondary requirement or constraint]
 
-## 4. Cross-Feature Conflict & Overlap Check
+## {conflict_num}. Cross-Feature Conflict & Overlap Check
 - **Dependencies**: Relies on `context.md` concepts.
 - **Potential Overlaps**: [List related features under docs/features/]
 - **Collision Analysis**: [Verify no contradictory business rules or state conflicts]
@@ -71,18 +73,7 @@ DECISION_TEMPLATE = """# ADR-{number}: {title}
 - **Negative / Trade-offs**: [Complexity, migration cost, limitations]
 """
 
-REQUEST_TEMPLATE = """# Request {number}: {title}
-
-**Date**: {date}
-
-## 1. Overview
-[1-2 sentence plain summary of the requested feature or change.]
-
-## 2. Comparison Table
-| Area / Context | Before (Current) | After (Proposed) | Document Reference |
-| :--- | :--- | :--- | :--- |
-| [Feature / Area] | [Existing behavior or None] | [Target behavior] | `docs/features/...` |
-
+REQUEST_FLOW_SECTION = """
 ## 3. Flow Comparison
 
 ### Current Flow
@@ -100,10 +91,23 @@ flowchart TD
     Start([Trigger]) --> Updated[Updated Behavior]:::changed
     Updated --> NewStep[New Validation / Action]:::added
 ```
+"""
 
-## 4. Conflict Check
+REQUEST_TEMPLATE = """# Request {number}: {title}
+
+**Date**: {date}
+
+## 1. Overview
+[1-2 sentence plain summary of the requested change and intent: Refactor / Update Existing Feature / New Feature.]
+
+## 2. Comparison Table
+| Area / Context | Before (Current) | After (Proposed) | Document Reference |
+| :--- | :--- | :--- | :--- |
+| [Feature / Term / Code Area] | [Existing state or None] | [Proposed state] | [e.g. `docs/features/...`, `docs/context.md`, or `None (code-only refactor)`] |
+{flow_section}
+## {conflict_num}. Conflict & Impact Check
 - **Audited Specs**: [List checked `docs/features/*.md` and `docs/context.md`]
-- **Result**: [No conflicts / Resolved conflicts]
+- **Result**: [No conflicts / Updated matching docs on approval]
 """
 
 GENERIC_TEMPLATE = """# {title}
@@ -134,6 +138,16 @@ def main() -> int:
     parser.add_argument("--docs", default="docs", help="path to the docs directory (default: docs)")
     parser.add_argument("--title", default=None, help="document title (default: derived from the name)")
     parser.add_argument("--status", default="Draft", choices=VALID_STATUS, help="initial status (default: Draft)")
+    parser.add_argument(
+        "--with-flow",
+        action="store_true",
+        help="for requests: include Flow Comparison section (use only when user/interaction flow changes)",
+    )
+    parser.add_argument(
+        "--no-flow",
+        action="store_true",
+        help="for features: omit Logic Flowchart section when the feature has no user/interaction flow",
+    )
     args = parser.parse_args()
 
     if not SUBFOLDER_RE.match(args.subfolder):
@@ -160,11 +174,15 @@ def main() -> int:
     today = datetime.date.today().isoformat()
 
     if args.subfolder == "features":
+        include_flow = not args.no_flow
         content = FEATURE_TEMPLATE.format(
             number=number_str,
             title=title,
             status=args.status,
             date=today,
+            flow_section=FEATURE_FLOW_SECTION if include_flow else "",
+            req_num=3 if include_flow else 2,
+            conflict_num=4 if include_flow else 3,
         )
     elif args.subfolder == "decisions":
         content = DECISION_TEMPLATE.format(
@@ -177,6 +195,8 @@ def main() -> int:
             number=number_str,
             title=title,
             date=today,
+            flow_section=REQUEST_FLOW_SECTION if args.with_flow else "",
+            conflict_num=4 if args.with_flow else 3,
         )
     else:
         content = GENERIC_TEMPLATE.format(

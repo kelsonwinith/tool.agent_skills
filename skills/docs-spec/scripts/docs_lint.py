@@ -28,7 +28,8 @@ SUBFOLDER_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 FILENAME_RE = re.compile(r"^(\d{3})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
 VERSION_RE = re.compile(r"^\*\*Document Version\*\*:\s*\S+", re.MULTILINE)
 STATUS_RE = re.compile(r"^\*\*Status\*\*:\s*(Draft|Active)\b", re.MULTILINE)
-MERMAID_RE = re.compile(r"```mermaid\s+(flowchart|graph|sequenceDiagram|stateDiagram)", re.MULTILINE)
+MERMAID_FENCE_RE = re.compile(r"```mermaid\b", re.MULTILINE)
+MERMAID_VALID_RE = re.compile(r"```mermaid\s+(flowchart|graph|sequenceDiagram|stateDiagram)", re.MULTILINE)
 UNFILLED_PLACEHOLDER_RE = re.compile(
     r"\[(?:Primary functional requirement|Secondary requirement or constraint|"
     r"List related features under docs/features/|Verify no contradictory business rules or state conflicts)\]"
@@ -102,8 +103,8 @@ def lint(docs_dir: Path, require_features: bool = False):
                 failures.append(f"{docs_dir}/{rel}: missing '**Document Version**: X.Y.Z' header")
             if not STATUS_RE.search(text):
                 failures.append(f"{docs_dir}/{rel}: missing '**Status**: Draft|Active' header")
-            if not MERMAID_RE.search(text):
-                warnings.append(f"{docs_dir}/{rel}: missing a Mermaid diagram (flowchart/sequence)")
+            if MERMAID_FENCE_RE.search(text) and not MERMAID_VALID_RE.search(text):
+                warnings.append(f"{docs_dir}/{rel}: mermaid block should use flowchart, graph, sequenceDiagram, or stateDiagram")
             if "conflict" not in text.lower():
                 warnings.append(f"{docs_dir}/{rel}: missing a cross-feature conflict/overlap check section")
             if UNFILLED_PLACEHOLDER_RE.search(text):
@@ -116,18 +117,13 @@ def lint(docs_dir: Path, require_features: bool = False):
                 failures.append(f"{docs_dir}/{rel}: missing '**Status**: Draft|Active' header")
 
     feature_files = list(numbers.get("features", {}).values())
-    has_requests = (docs_dir / "requests").is_dir() and any((docs_dir / "requests").glob("*.md"))
     if require_features:
         non_example = [f for f in feature_files if f != "001-example-feature.md"]
         if not non_example:
             failures.append(
                 f"{docs_dir}/features: no real feature specifications found "
-                f"(create or update docs/features/<NNN>-<kebab>.md before confirming)"
+                f"(create or update docs/features/<NNN>-<kebab>.md)"
             )
-    elif has_requests and not feature_files:
-        warnings.append(
-            f"{docs_dir}/features: docs/requests/ has alignment summaries but docs/features/ is empty"
-        )
 
     return failures, warnings
 
