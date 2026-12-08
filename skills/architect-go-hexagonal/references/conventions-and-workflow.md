@@ -128,12 +128,7 @@ When adding a new module (e.g., `exampleItem`) or extending an existing module, 
      - `@Router` uses lowercase path (`/api/v1/exampleproduct`).
      - Include `@Security BearerAuth` only on routes guarded by `authMiddleware` (do not add a manual `Authorization` header `@Param`).
 
-### Step 6: Wiring & Verification (`<module>_module.go`, `bootstrap/`, `Makefile`)
+### Step 6: Wiring (`<module>_module.go`, `bootstrap/`, `config`)
 1. **Module Wiring (`<module>_module.go`)**: Wire Outbound Adapters -> Use Cases -> Inbound Fiber Handlers -> Route Group. Register static routes (`/paginated`) **before** parameterized routes (`/:id`). Return any use case ports needed by other modules.
 2. **Bootstrap (`internal/bootstrap/bootstrap_module_init.go`)**: Call `<module>.Init(...)` and wire any cross-module adapters.
 3. **Config (if modified)**: Any change in `internal/infrastructure/config/config_schema.go` must have a matching empty key in `.env.example`.
-4. **Makefile Commands**: Only run project commands via `Makefile` targets:
-   - `make fmt` — format Go code
-   - `make swagger` — regenerate Swagger docs after handler/DTO changes
-   - `make test` — run unit/handler tests (`httptest` with `app.Test` for HTTP, fake port structs for use cases)
-   - `make build` — verify compilation

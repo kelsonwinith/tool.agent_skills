@@ -59,11 +59,3 @@ Load these files only when implementing or reviewing the corresponding details:
 | **[references/conventions-and-workflow.md](references/conventions-and-workflow.md)** | 6-section file banners, explicit 3-block import aliasing, identifier/receiver naming, and the 6-step module build sequence. |
 | **[references/domain-and-application.md](references/domain-and-application.md)** | Copy-pasteable templates for domain errors, models, events, ports, use cases, and `shared/domain` utilities. |
 | **[references/adapters-and-wiring.md](references/adapters-and-wiring.md)** | Templates for Fiber DTOs, handlers, Swagger annotations, PostgreSQL adapters/mappers, cross-module adapters, `Init`, and `bootstrap`. |
-
-## 5. Verification Commands
-
-Only run project commands via `Makefile` targets:
-- `make fmt` — format Go code
-- `make swagger` — regenerate Swagger docs after handler/DTO changes
-- `make test` — run unit/handler tests
-- `make build` — verify compilation

@@ -119,13 +119,10 @@ Remove unused imports, parameters, variables, and types before finishing any fil
 Name handlers `onSave`, `onDeleteUser`, `onSelectMethod` (receiving plain domain values like `userId: string`), never `onClick` or `onSubmit` with `SyntheticEvent`. DOM event wiring stays inside `.hook.ts`.
 
 ### K. Zero UI Duplication
-Always scan `/components/**` before creating UI; extend canonical primitives (after confirming with the user) instead of creating duplicate components.
+Keep one canonical primitive per visual concept in `/components/**`; extend canonical primitives and their `.constant.ts` maps instead of creating duplicate components.
 
 ### L. Next.js Page & Router Boundary
 Next.js pages/layouts are always SSR Server Components (no `'use client'`), have zero custom `className`, and only import `.ui.tsx`, `.layout.tsx`, and `[feature].feature.ts`.
-
-### M. Pre-Implementation File Tree Gate
-Always output **only** `### Proposed File Tree` (`[NEW]`, `[UPDATE]`, `[REUSE]`, `[PROMOTE]`, `[DELETE]` + short inline comment) before writing code, with no extra prose sections or questionnaires.
 
 ---
 

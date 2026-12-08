@@ -1,6 +1,6 @@
 ---
 name: architect-react-clean
-description: "Enforces React/Next.js clean component architecture: layer placement (root shared vs features/), SSR-only Next.js pages, zero inline className in feature/page components, strict TypeScript hygiene, and Proposed File Tree planning."
+description: "Enforces React/Next.js clean component architecture: layer placement (root shared vs features/), SSR-only Next.js pages, zero inline className in feature/page components, and strict TypeScript hygiene."
 ---
 
 # React Clean Component Architecture
@@ -31,11 +31,10 @@ Each topic has a dedicated reference file with complete code templates and `❌ 
 
 | Topic & Reference File | When to Read |
 | :--- | :--- |
-| **[references/pre-implementation-plan.md](references/pre-implementation-plan.md)** | **Read FIRST before any implementation or refactor.** Full 3-step Scan → Decide → Output `### Proposed File Tree` protocol, decision matrix, and file tree templates. |
 | **[references/layers-and-nextjs-routes.md](references/layers-and-nextjs-routes.md)** | **Read when building/editing `.ui.tsx`, `.layout.tsx`, feature components, or Next.js routes.** Full code blueprints, `'use client'`/`'use server'` placement, SSR `page.tsx` rules, and zero-`className` BAD vs. GOOD examples. |
 | **[references/ui-reuse-and-promotion.md](references/ui-reuse-and-promotion.md)** | **Read when adding visual elements (badges, buttons, tags, inputs) or sharing code across features.** Zero UI duplication protocol, canonical `HttpBadge` case study, root vs. feature placement table, and the 3-level Promotion Scale. |
 | **[references/module-slicing.md](references/module-slicing.md)** | **Read when splitting a growing component, hook, utility, or service.** Semantic subfolder rules (`.rule.ts`, `.geometry.ts`, `.factory.ts`, `.mapper.ts`, `.parser.ts`, `.format.ts`, `.export.ts`, `.slice.ts`, `.selector.ts`, `.provider.ts`) and code examples. |
-| **[references/type-safety-and-comments.md](references/type-safety-and-comments.md)** | **Read before writing TypeScript logic, hooks, services, or doc comments.** Rules 4A–4M (`RequestState<T>`, `null` over `undefined`, no `any`/`as`/`!`, hook defaults, action handlers) and the 5-line `what`/`param`/`return` doc block standard. |
+| **[references/type-safety-and-comments.md](references/type-safety-and-comments.md)** | **Read before writing TypeScript logic, hooks, services, or doc comments.** Rules 4A–4L (`RequestState<T>`, `null` over `undefined`, no `any`/`as`/`!`, hook defaults, action handlers) and the 5-line `what`/`param`/`return` doc block standard. |
 
 ---
 
@@ -77,5 +76,5 @@ Full code examples and patterns are in [references/type-safety-and-comments.md](
 - **4F–4G. Naming & constants**: Prefix booleans with `is`/`has`/`can`/`should`. Extract magic literals and class maps to `.constant.ts` (`SCREAMING_SNAKE_CASE`).
 - **4H. Explicit async state**: `.service.ts` functions and store slices return `RequestState<T>` (`{ status: "idle" | "loading" | "success" | "error", data: T | null, error: string | null }`) and never throw past their boundary.
 - **4I–4J. Clean interfaces**: Zero unused declarations. Name prop handlers as domain actions (`onDeleteUser(userId)`), never DOM events (`onClick(e)`).
-- **4K–4M. Architectural gates**: Zero duplicate UI primitives (§0B), SSR + zero-`className` + strict imports on Next.js routes (§1E), and mandatory Pre-Implementation Plan & File Tree Confirmation before coding (§0).
+- **4K–4L. Architectural boundaries**: Zero duplicate UI primitives (§2) and SSR + zero-`className` + strict imports on Next.js routes (§1E).
 - **5. Lean Function Doc Block**: Every non-trivial exported function (never `.component.tsx` or `page.tsx` views) carries a max 5-line `what` / `param` / `return` comment block directly above the function declaration, omitting anything obvious from the name and types, and using **zero inline `//` comments on code lines inside function bodies**.

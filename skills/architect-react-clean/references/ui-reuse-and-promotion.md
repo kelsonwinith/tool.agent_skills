@@ -35,12 +35,12 @@ A frequent architectural failure is recreating duplicate UI components for the s
 
 Every recurring visual element must have **exactly one canonical UI primitive** in `[project]/components/[module]/`.
 
-1. **Mandatory Inventory Scan**: Before creating any `.ui.tsx` or feature sub-component that renders badges, tags, buttons, inputs, or indicators, scan `[project]/components/**`, `/layouts/**`, and `/constants/**`.
-2. **Evaluate**:
-   - **Exact match**: Mark as `[REUSE]` in your `### Proposed File Tree` and reuse it directly.
+1. **Inventory**: Check `[project]/components/**`, `/layouts/**`, and `/constants/**` for existing primitives before adding a `.ui.tsx` or feature sub-component that renders badges, tags, buttons, inputs, or indicators.
+2. **Placement & Extension**:
+   - **Exact match**: Import and reuse the existing canonical primitive directly.
    - **Partial match** (e.g. `httpBadge.ui.tsx` exists with `GET`/`POST`, but now needs `PUT`/`PATCH`/`DELETE` or `size="sm"` for a dropdown):
      - ❌ **NEVER** create a placement-specific duplicate (`dropdownHttpBadge.ui.tsx`, `endpointBadge.ui.tsx`, or inline markup).
-     - ✅ **Mark as `[UPDATE]` in `### Proposed File Tree`** with a short comment describing the extension to the canonical primitive and its `.constant.ts` map.
+     - ✅ **Extend** the canonical primitive and its `.constant.ts` map with the new variants or sizes.
 
 ---
 
