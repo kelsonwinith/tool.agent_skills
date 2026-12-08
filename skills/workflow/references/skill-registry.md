@@ -6,9 +6,9 @@
 
 | Stage | Role | Default Behavior When Empty |
 | :--- | :--- | :--- |
-| `requirements` | Clarify specs, flowcharts, ubiquitous language (`docs-spec`) | Omitted (also skipped in `Refactor Code`) |
+| `requirements` | Clarify/refine specs, flowcharts, ubiquitous language (`docs-spec`) | Omitted initially when empty (dynamically activated on `🔁 Refine Requirements` loop) |
 | `plan` | Pre-edit architecture & file tree approval (`plan-edit` + `implement` rules) | Core `Confirm implementation plan?` gate |
-| `implement` | Apply code changes with architecture/style `rule` skills, then review | Core `Implementation complete` gate (links to next stage) |
+| `implement` | Apply code changes with architecture/style `rule` skills, then review/loop | Core `Implementation complete` gate (`👉 Next` / `✅ Done`, `🔁 Refine Requirements`, or `Write-in` fix) |
 | `verify` | Post-code testing, E2E checks, linting, or review (`agent-browser`) | Omitted |
 | `finalize` | Post-verify shipping: atomic commits, PRs, changelogs (`git-commit`) | Omitted |
 
@@ -68,7 +68,7 @@ Stores project skill bindings (merged with auto-discovered project-local skills;
 ```
 
 - `stage`: `"requirements"` | `"plan"` | `"implement"` | `"verify"` | `"finalize"`
-- `kind`: `"gate"` (interactive checkpoint with self-generated choices) | `"rule"` (guidelines applied inside `plan` / `implement`)
+- `kind`: `"gate"` (interactive checkpoint; `/workflow` overrides sub-skill approval gates with icon-prefixed choices) | `"rule"` (guidelines applied inside `plan` / `implement`)
 - `gateMode`: `"preview"` (prepare/write spec or plan preview first, confirm before code edits/commits) | `"action"` (confirm `⚡ Run` before heavy checks) | `null`
 - `order`: integer execution order within the same stage (lower runs first; e.g. `git-commit` = `10` before `create-pr` = `20`)
 - `enabled`: `true` | `false` (`false` suppresses auto-discovery re-prompts for ignored/disabled local skills)

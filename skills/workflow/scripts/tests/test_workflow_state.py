@@ -160,49 +160,75 @@ class WorkflowStateTests(unittest.TestCase):
         self.assertEqual(s0["step"]["id"], "plan:plan-edit")
         self.assertEqual(
             s0["stepBar"],
-            "● Plan [plan-edit] › ○ Implement › ○ Verify [agent-browser] › ○ Finalize [git-commit]",
+            "● Plan › ○ Implement › ○ Verify › ○ Finalize",
         )
         used0 = [u["name"] for u in s0["usingSkills"]]
         self.assertEqual(used0, ["architect-react-clean", "plan-edit"])
-        self.assertIn("`architect-react-clean` (rule), `plan-edit` (gate)", s0["bannerText"])
-        self.assertNotIn("Skipped", s0["bannerText"])
+        self.assertEqual(
+            s0["bannerText"],
+            "📍 **Phase: Plan** — ● Plan › ○ Implement › ○ Verify › ○ Finalize\n"
+            "🧩 **Skills:** `architect-react-clean` (rule), `plan-edit` (gate)",
+        )
         self.assertEqual(s0["gate"]["mode"], "skill_preview")
-        self.assertEqual(s0["gate"]["questionPrefix"], "[Add Avatar] ● Plan [plan-edit]")
-        self.assertIn("✅ Approve", s0["gate"]["options"])
-        self.assertIn("🛑 Exit", s0["gate"]["options"])
+        self.assertEqual(s0["gate"]["questionPrefix"], "[Add Avatar] ● Plan")
+        self.assertEqual(s0["gate"]["question"], "[Add Avatar] ● Plan — Approve proposed file tree?")
+        self.assertEqual(
+            s0["gate"]["options"],
+            ["✅ Approve File Tree", "⏩ Skip", "❌ Cancel Task", "🛑 Exit"],
+        )
+        self.assertNotIn("plan-edit", s0["gate"]["question"])
+        for opt in s0["gate"]["options"]:
+            self.assertNotIn("plan-edit", opt)
+        self.assertNotIn("\ufe0f", json.dumps(s0, ensure_ascii=False))
 
-        # Step 1: Implement core gate points directly to Verify (agent-browser)
+        # Step 1: Implement core gate points directly to Verify (no skill names in options!)
         s1 = run_wf(self.proj, self.home, "advance")
         self.assertEqual(s1["step"]["id"], "implement")
         self.assertEqual([u["name"] for u in s1["usingSkills"]], ["architect-react-clean"])
         self.assertEqual(s1["gate"]["mode"], "core_gate")
-        self.assertEqual(s1["gate"]["options"][0], "👉 Next: Verify (agent-browser)")
+        self.assertEqual(s1["gate"]["questionPrefix"], "[Add Avatar] ● Implement")
+        self.assertEqual(
+            s1["gate"]["options"],
+            ["👉 Next: Verify", "🔁 Refine Requirements", "✅ Done (Skip remaining)", "🛑 Exit"],
+        )
 
-        # Step 2: Verify [agent-browser] action gate
+        # Step 2: Verify [agent-browser] action gate (no skill names in options!)
         s2 = run_wf(self.proj, self.home, "advance")
         self.assertEqual(s2["step"]["id"], "verify:agent-browser")
         self.assertEqual(s2["gate"]["mode"], "skill_action")
-        self.assertEqual(s2["gate"]["preOptions"][0], "⚡ Run agent-browser")
-        self.assertEqual(s2["gate"]["postOptions"][0], "👉 Next: Finalize (git-commit)")
+        self.assertEqual(s2["gate"]["questionPrefix"], "[Add Avatar] ● Verify")
+        self.assertEqual(s2["gate"]["preOptions"], ["⚡ Run", "⏩ Skip", "🔙 Back to Implement", "🛑 Exit"])
+        self.assertEqual(
+            s2["gate"]["postOptions"],
+            ["👉 Next: Finalize", "🔧 Fix Implementation", "🔁 Refine Requirements", "🔄 Re-run", "🛑 Exit"],
+        )
 
-        # Simulate Fix Issues -> goto implement, then advance back and skip agent-browser
+        # Simulate Fix Implementation -> goto implement, then advance back and skip agent-browser
         back_impl = run_wf(self.proj, self.home, "goto", "--step", "implement")
         self.assertEqual(back_impl["step"]["id"], "implement")
         run_wf(self.proj, self.home, "advance")  # back at verify:agent-browser
 
-        # Step 3: Skip agent-browser -> lands on Finalize [git-commit]
+        # Step 3: Skip Verify -> lands on Finalize (git-commit shown only in 🧩 Skills)
         s3 = run_wf(self.proj, self.home, "advance", "--skip")
         self.assertEqual(s3["step"]["id"], "finalize:git-commit")
         self.assertEqual(
             s3["stepBar"],
-            "✓ Plan [plan-edit] › ✓ Implement › ✓ Verify [agent-browser] › ● Finalize [git-commit]",
+            "✓ Plan › ✓ Implement › ✓ Verify › ● Finalize",
         )
+        self.assertIn("🧩 **Skills:** `git-commit` (gate)", s3["bannerText"])
         self.assertEqual(s3["gate"]["mode"], "skill_preview")
-        self.assertEqual(s3["gate"]["questionPrefix"], "[Add Avatar] ● Finalize [git-commit]")
+        self.assertEqual(s3["gate"]["questionPrefix"], "[Add Avatar] ● Finalize")
+        self.assertEqual(s3["gate"]["primaryOptions"], ["✅ Approve Commit"])
+        self.assertEqual(s3["gate"]["variantOptions"], ["✅ Approve Commits", "🔀 Merge Commits"])
+        self.assertEqual(
+            s3["gate"]["options"],
+            ["✅ Approve Commit", "⏩ Skip", "🔙 Back to Verify", "🛑 Exit"],
+        )
+        self.assertNotIn("\ufe0f", json.dumps(s3, ensure_ascii=False))
 
-        # Check menu Resume label while paused at finalize:git-commit
+        # Check menu Resume label while paused at finalize:git-commit (stage label only, no skill name)
         paused_menu = run_wf(self.proj, self.home, "menu")
-        self.assertEqual(paused_menu["options"][0], "👉 Resume: Add Avatar (Finalize (git-commit))")
+        self.assertEqual(paused_menu["options"][0], "👉 Resume: Add Avatar (Finalize)")
 
         # Advance past final gate -> completes task and returns menu
         done = run_wf(self.proj, self.home, "advance")
@@ -229,16 +255,119 @@ class WorkflowStateTests(unittest.TestCase):
         s0 = run_wf(self.proj, self.home, "start", "--mode", "Refactor Code", "--title", "Clean Auth")
         self.assertEqual(s0["step"]["id"], "plan")
         self.assertIn("docs-spec", s0["skippedSkills"])
-        self.assertEqual(s0["stepBar"], "● Plan › ○ Implement › ○ Finalize [git-commit → create-pr]")
+        self.assertEqual(s0["stepBar"], "● Plan › ○ Implement › ○ Finalize")
 
         run_wf(self.proj, self.home, "advance")  # implement
         f1 = run_wf(self.proj, self.home, "advance")  # finalize:git-commit
         self.assertEqual(f1["step"]["id"], "finalize:git-commit")
-        self.assertEqual(f1["stepBar"], "✓ Plan › ✓ Implement › ● Finalize [● git-commit → ○ create-pr]")
+        self.assertEqual(f1["stepBar"], "✓ Plan › ✓ Implement › ● Finalize")
+        self.assertIn("🧩 **Skills:** `git-commit` (gate)", f1["bannerText"])
 
         f2 = run_wf(self.proj, self.home, "advance")  # finalize:create-pr
         self.assertEqual(f2["step"]["id"], "finalize:create-pr")
-        self.assertEqual(f2["stepBar"], "✓ Plan › ✓ Implement › ● Finalize [✓ git-commit → ● create-pr]")
+        self.assertEqual(f2["stepBar"], "✓ Plan › ✓ Implement › ● Finalize")
+        self.assertIn("🧩 **Skills:** `create-pr` (gate)", f2["bannerText"])
+        self.assertEqual(f2["gate"]["question"], "[Clean Auth] ● Finalize — Approve finalize?")
+        self.assertEqual(f2["gate"]["primaryOptions"], ["✅ Approve"])
+        self.assertIn("approve", f2["gate"]["iconPalette"])
+        self.assertIn("OVERRIDE `create-pr`'s APPROVAL GATE", f2["gate"]["instruction"])
+        self.assertNotIn("\ufe0f", SCRIPT.read_text(encoding="utf-8"))
+        self.assertNotIn("\ufe0f", (SCRIPT.parent.parent / "SKILL.md").read_text(encoding="utf-8"))
+
+    def test_implement_dissatisfaction_full_refinement_loops(self) -> None:
+        local_skills = self.proj / ".agents/skills"
+        make_skill(local_skills, "docs-spec", "Spec guardian")
+        make_skill(local_skills, "plan-edit", "File tree preview")
+        make_skill(local_skills, "git-commit", "Atomic commits")
+
+        run_wf(
+            self.proj,
+            self.home,
+            "bind-skill",
+            "--specs",
+            "docs-spec",
+            "plan-edit",
+            "git-commit",
+        )
+
+        # Case A: Implement mode (docs-spec active) -> reach Implement -> dislike result -> loop back to Requirements
+        run_wf(self.proj, self.home, "start", "--mode", "Implement", "--title", "Coupon Cap")
+        run_wf(self.proj, self.home, "advance")  # -> plan:plan-edit
+        impl1 = run_wf(self.proj, self.home, "advance")  # -> implement
+        self.assertEqual(impl1["step"]["id"], "implement")
+        self.assertEqual(impl1["step"]["iteration"], 1)
+        self.assertEqual(
+            impl1["gate"]["options"],
+            [
+                "👉 Next: Finalize",
+                "🔁 Refine Requirements",
+                "✅ Done (Skip remaining)",
+                "🛑 Exit",
+            ],
+        )
+        self.assertNotIn("fixPrompt", impl1["gate"])
+
+        # User clicks "🔁 Refine Requirements" -> goto requirements
+        req_loop = run_wf(self.proj, self.home, "goto", "--step", "requirements")
+        self.assertEqual(req_loop["step"]["id"], "requirements:docs-spec")
+        self.assertEqual(req_loop["step"]["iteration"], 2)
+        self.assertEqual(req_loop["activeTask"]["completedSteps"], [])
+        self.assertEqual(
+            req_loop["stepBar"],
+            "● Requirements › ○ Plan › ○ Implement › ○ Finalize",
+        )
+        self.assertIn("🧩 **Skills:** `docs-spec` (gate)", req_loop["bannerText"])
+        self.assertNotIn("reworkPrompt", req_loop["gate"])
+
+        # Continue forward naturally: Requirements -> Plan -> Implement -> satisfied -> Finalize
+        plan_loop = run_wf(self.proj, self.home, "advance")
+        self.assertEqual(plan_loop["step"]["id"], "plan:plan-edit")
+
+        impl2 = run_wf(self.proj, self.home, "advance")
+        self.assertEqual(impl2["step"]["id"], "implement")
+        self.assertEqual(impl2["step"]["iteration"], 2)
+
+        fin = run_wf(self.proj, self.home, "advance")
+        self.assertEqual(fin["step"]["id"], "finalize:git-commit")
+        run_wf(self.proj, self.home, "complete")
+
+        # Case B: Refactor Code initially skips docs-spec, but at Implement user chooses Refine Requirements -> activates docs-spec!
+        run_wf(self.proj, self.home, "start", "--mode", "Refactor Code", "--title", "Order Service")
+        impl_ref = run_wf(self.proj, self.home, "advance")  # plan -> implement
+        self.assertEqual(impl_ref["step"]["id"], "implement")
+        self.assertIn("🔁 Refine Requirements", impl_ref["gate"]["options"])
+
+        dyn_req = run_wf(self.proj, self.home, "goto", "--step", "requirements")
+        self.assertEqual(dyn_req["step"]["id"], "requirements:docs-spec")
+        self.assertIn("docs-spec", [u["name"] for u in dyn_req["usingSkills"]])
+        self.assertNotIn("docs-spec", dyn_req["skippedSkills"])
+        self.assertEqual(
+            dyn_req["stepBar"],
+            "● Requirements › ○ Plan › ○ Implement › ○ Finalize",
+        )
+        self.assertIn("🧩 **Skills:** `docs-spec` (gate)", dyn_req["bannerText"])
+        run_wf(self.proj, self.home, "complete")
+
+        # Case C: Zero skills enabled -> core Plan -> core Implement -> Refine Requirements inserts core Requirements!
+        for sk in ("docs-spec", "plan-edit", "git-commit"):
+            run_wf(self.proj, self.home, "remove-skill", "--name", sk)
+        run_wf(self.proj, self.home, "start", "--mode", "Implement", "--title", "Bare Project")
+        bare_impl = run_wf(self.proj, self.home, "advance")
+        self.assertEqual(bare_impl["step"]["id"], "implement")
+        self.assertEqual(
+            bare_impl["gate"]["options"],
+            [
+                "✅ Done",
+                "🔁 Refine Requirements",
+                "🛑 Exit",
+            ],
+        )
+        bare_req = run_wf(self.proj, self.home, "goto", "--step", "requirements")
+        self.assertEqual(bare_req["step"]["id"], "requirements")
+        self.assertEqual(bare_req["step"]["kind"], "core_gate")
+        self.assertEqual(bare_req["stepBar"], "● Requirements › ○ Plan › ○ Implement")
+        self.assertIn("✅ Approve Requirements", bare_req["gate"]["options"])
+        self.assertNotIn("\ufe0f", json.dumps(bare_req, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -56,6 +56,34 @@ EXTERNAL_SKILLS = [
 
 ALL_KNOWN_SKILLS = {s["name"]: s for s in OWN_SKILLS + EXTERNAL_SKILLS}
 
+SKILL_PREVIEW_PRESETS = {
+    "docs-spec": {
+        "prompt": "Approve specification alignment?",
+        "primaryOptions": ["✅ Approve Spec"],
+        "variantOptions": [],
+    },
+    "plan-edit": {
+        "prompt": "Approve proposed file tree?",
+        "primaryOptions": ["✅ Approve File Tree"],
+        "variantOptions": [],
+    },
+    "git-commit": {
+        "prompt": "Approve planned commit(s)?",
+        "primaryOptions": ["✅ Approve Commit"],
+        "variantOptions": ["✅ Approve Commits", "🔀 Merge Commits"],
+    },
+}
+
+GATE_ICON_PALETTE = {
+    "approve": "✅",
+    "merge": "🔀",
+    "ship": "🚀",
+    "draft": "📝",
+    "package": "📦",
+    "run": "⚡",
+    "inspect": "🔍",
+}
+
 MAIN_OPTIONS = ["🚀 Implement", "🐛 Fix Bug", "🔁 Refactor Code", "🧰 Settings", "🛑 Exit"]
 
 STATIC_GATES = {
@@ -507,45 +535,29 @@ def build_pipeline(mode: str, active_skills: list[dict]) -> list[dict]:
 def render_step_bar(pipeline: list[dict], cursor: int) -> str:
     if not pipeline:
         return ""
-    grouped: list[tuple[str, list[tuple[int, dict]]]] = []
+    grouped: list[tuple[str, list[int]]] = []
     for idx, node in enumerate(pipeline):
         st = node["stage"]
         if not grouped or grouped[-1][0] != st:
-            grouped.append((st, [(idx, node)]))
+            grouped.append((st, [idx]))
         else:
-            grouped[-1][1].append((idx, node))
+            grouped[-1][1].append(idx)
 
     parts = []
-    for st, indexed_nodes in grouped:
-        indices = [i for i, _ in indexed_nodes]
+    for st, indices in grouped:
         if all(i < cursor for i in indices):
             icon = "✓"
         elif any(i == cursor for i in indices):
             icon = "●"
         else:
             icon = "○"
-
         label = STAGE_LABELS.get(st, st.capitalize())
-        gate_nodes = [(i, n) for i, n in indexed_nodes if n.get("skill")]
-        if not gate_nodes:
-            parts.append(f"{icon} {label}")
-        elif len(gate_nodes) == 1:
-            parts.append(f"{icon} {label} [{gate_nodes[0][1]['skill']}]")
-        else:
-            if icon == "●":
-                inner = " → ".join(
-                    f"{'✓' if i < cursor else ('●' if i == cursor else '○')} {n['skill']}"
-                    for i, n in gate_nodes
-                )
-            else:
-                inner = " → ".join(n["skill"] for _, n in gate_nodes)
-            parts.append(f"{icon} {label} [{inner}]")
+        parts.append(f"{icon} {label}")
     return " › ".join(parts)
 
 
 def step_short_label(node: dict) -> str:
-    label = STAGE_LABELS.get(node["stage"], node["stage"].capitalize())
-    return f"{label} ({node['skill']})" if node.get("skill") else label
+    return STAGE_LABELS.get(node["stage"], node["stage"].capitalize())
 
 
 def skills_for_step(node: dict, active_skills: list[dict]) -> list[dict]:
@@ -582,6 +594,7 @@ def build_step_payload(state: dict) -> dict:
 
     pipeline = active.get("pipeline") or build_pipeline(active.get("mode", "Implement"), active_skill_objs)
     cursor = max(0, min(active.get("cursor", 0), len(pipeline) - 1))
+    iteration = active.get("iteration", 1)
     node = pipeline[cursor]
     next_node = pipeline[cursor + 1] if cursor + 1 < len(pipeline) else None
     prev_node = pipeline[cursor - 1] if cursor > 0 else None
@@ -598,12 +611,7 @@ def build_step_payload(state: dict) -> dict:
     banner_text = f"📍 **Phase: {stage_label}** — {bar}\n🧩 **Skills:** {skills_str}"
 
     title = active.get("title")
-    skill_tag = ""
-    if node.get("skill"):
-        skill_tag = f" [{node['skill']}]"
-    elif using:
-        skill_tag = f" [{', '.join(s['name'] for s in using)}]"
-    prefix_core = f"● {stage_label}{skill_tag}"
+    prefix_core = f"● {stage_label}"
     q_prefix = f"[{title}] {prefix_core}" if title else prefix_core
 
     back_opt = f"🔙 Back to {step_short_label(prev_node)}" if prev_node else "❌ Cancel Task"
@@ -613,48 +621,86 @@ def build_step_payload(state: dict) -> dict:
         if node["stage"] == "implement":
             if next_node:
                 question = f"{q_prefix} — Implementation complete. Continue to {step_short_label(next_node)}?"
-                options = [next_opt, "✅ Done (Skip remaining)", back_opt, "🛑 Exit"]
+                options = [next_opt, "🔁 Refine Requirements", "✅ Done (Skip remaining)", "🛑 Exit"]
             else:
                 question = f"{q_prefix} — Implementation complete. Finish task?"
-                options = ["✅ Done", back_opt, "🛑 Exit"]
+                options = ["✅ Done", "🔁 Refine Requirements", "🛑 Exit"]
+            gate = {
+                "mode": "core_gate",
+                "questionPrefix": q_prefix,
+                "question": question,
+                "options": options,
+            }
         elif node["stage"] == "plan":
             question = f"{q_prefix} — Confirm implementation plan?"
             options = ["✅ Approve Plan", back_opt, "🛑 Exit"] if prev_node else ["✅ Approve Plan", "❌ Cancel Task", "🛑 Exit"]
+            gate = {
+                "mode": "core_gate",
+                "questionPrefix": q_prefix,
+                "question": question,
+                "options": options,
+            }
+        elif node["stage"] == "requirements":
+            prompt_text = "Approve refined requirements?" if iteration > 1 else "Approve requirements?"
+            question = f"{q_prefix} — {prompt_text}"
+            options = ["✅ Approve Requirements", back_opt, "🛑 Exit"]
+            gate = {
+                "mode": "core_gate",
+                "questionPrefix": q_prefix,
+                "question": question,
+                "options": options,
+            }
         else:
             question = f"{q_prefix} — Confirm {stage_label.lower()}?"
             options = [next_opt if node["stage"] in ("verify", "finalize") else "✅ Approve", back_opt, "🛑 Exit"]
-        gate = {
-            "mode": "core_gate",
-            "questionPrefix": q_prefix,
-            "question": question,
-            "options": options,
-        }
+            gate = {
+                "mode": "core_gate",
+                "questionPrefix": q_prefix,
+                "question": question,
+                "options": options,
+            }
     elif node.get("gateMode") == "action":
-        sk = node["skill"]
         gate = {
             "mode": "skill_action",
             "questionPrefix": q_prefix,
-            "preQuestion": f"{q_prefix} — Run `{sk}` verification?",
-            "preOptions": [f"⚡ Run {sk}", f"⏩ Skip {sk}", back_opt, "🛑 Exit"],
-            "postQuestion": f"{q_prefix} — `{sk}` finished. What next?",
-            "postOptions": [next_opt, "🔧 Fix Issues (Back to Implement)", f"🔄 Re-run {sk}", "🛑 Exit"],
+            "preQuestion": f"{q_prefix} — Run {stage_label.lower()}?",
+            "preOptions": ["⚡ Run", "⏩ Skip", back_opt, "🛑 Exit"],
+            "postQuestion": f"{q_prefix} — {stage_label} finished. What next?",
+            "postOptions": [
+                next_opt,
+                "🔧 Fix Implementation",
+                "🔁 Refine Requirements",
+                "🔄 Re-run",
+                "🛑 Exit",
+            ],
         }
     else:
         sk = node["skill"]
-        control_opts = [f"⏩ Skip {sk}", back_opt, "🛑 Exit"]
+        preset = SKILL_PREVIEW_PRESETS.get(sk, {})
+        prompt_suffix = preset.get("prompt", f"Approve {stage_label.lower()}?")
+        primary_opts = list(preset.get("primaryOptions", ["✅ Approve"]))
+        variant_opts = list(preset.get("variantOptions", []))
+        control_opts = ["⏩ Skip", back_opt, "🛑 Exit"]
         gate = {
             "mode": "skill_preview",
             "questionPrefix": q_prefix,
-            "question": f"{q_prefix} — Confirm `{sk}`?",
-            "options": ["✅ Approve", *control_opts],
+            "question": f"{q_prefix} — {prompt_suffix}",
+            "primaryOptions": primary_opts,
+            "variantOptions": variant_opts,
+            "options": [*primary_opts, *control_opts],
             "controlOptions": control_opts,
+            "iconPalette": GATE_ICON_PALETTE,
             "instruction": (
                 f"Read `{sk}` SKILL.md and follow its instructions up to its confirmation point (create/update any "
                 f"stage-owned files or artifacts it specifies; hold off only on its post-confirmation action and never "
-                f"edit application source code before `implement`). REQUIRED: NEVER end this turn with plain text—even "
-                f"if `{sk}` says 'wait for confirmation' or 'please review', you MUST call ask_question as your final "
-                f"tool call using `{q_prefix} — <concise prompt>` and 1-2 primary choices from `{sk}` + controlOptions "
-                f"(or `gate.question` and `gate.options` directly)."
+                f"edit application source code before `implement`). OVERRIDE `{sk}`'s APPROVAL GATE: never invoke `{sk}`'s "
+                f"raw ask_question / plain-text confirmation directly, never pass bare icon-less option labels, and "
+                f"do NOT put `{sk}`'s skill name in the question title or option labels (skill names belong only in "
+                f"`bannerText`'s `🧩 Skills:` line). Call ask_question once using `{q_prefix} — <concise approval prompt>` "
+                f"(or `gate.question`) and prettified icon-prefixed primary choices (use `gate.primaryOptions` / "
+                f"`gate.variantOptions`, or map 1-2 execution actions from `{sk}` with leading icons from "
+                f"`gate.iconPalette`, stripping redundant Edit/Revise/Cancel options and avoiding U+FE0F variation-selector "
+                f"emojis) followed by `controlOptions`."
             ),
         }
 
@@ -665,6 +711,7 @@ def build_step_payload(state: dict) -> dict:
         "step": {
             "index": cursor,
             "total": len(pipeline),
+            "iteration": iteration,
             **node,
             "stageLabel": stage_label,
             "skillPath": skill_entry["skillPath"] if skill_entry else None,
@@ -792,6 +839,7 @@ def cmd_start(
             "skippedSkills": skipped,
             "pipeline": pipeline,
             "cursor": 0,
+            "iteration": 1,
             "completedSteps": [],
             "stack": None,
             "requestDoc": None,
@@ -839,13 +887,24 @@ def cmd_advance(skip: bool = False) -> dict:
     return build_step_payload(state)
 
 
+def trim_completed_from(active: dict, new_cursor: int) -> None:
+    pipeline = active.get("pipeline") or []
+    keep_ids = {pipeline[i]["id"] for i in range(max(0, min(new_cursor, len(pipeline))))}
+    active["completedSteps"] = [c for c in active.get("completedSteps", []) if c.get("id") in keep_ids]
+
+
 def cmd_back() -> dict:
     cfg = load_config()
     state = read_json(WORKFLOW_STATE, {"activeTask": None, "updatedAt": None})
     active = migrate_active_task_if_legacy(state.get("activeTask"), cfg)
     if not active:
         return {"activeTask": None, "menu": cmd_menu()}
-    active["cursor"] = max(0, active.get("cursor", 0) - 1)
+    old_cursor = active.get("cursor", 0)
+    new_cursor = max(0, old_cursor - 1)
+    active["cursor"] = new_cursor
+    if new_cursor < old_cursor:
+        active["iteration"] = active.get("iteration", 1) + 1
+        trim_completed_from(active, new_cursor)
     state["activeTask"] = active
     state["updatedAt"] = now_iso()
     write_json(WORKFLOW_STATE, state)
@@ -858,11 +917,58 @@ def cmd_goto(target: str) -> dict:
     active = migrate_active_task_if_legacy(state.get("activeTask"), cfg)
     if not active:
         return {"activeTask": None, "menu": cmd_menu()}
-    pipeline = active.get("pipeline") or []
+    pipeline = list(active.get("pipeline") or [])
+    old_cursor = active.get("cursor", 0)
+    matched_idx = None
     for i, node in enumerate(pipeline):
         if node["id"] == target or node["stage"] == target or node.get("skill") == target:
-            active["cursor"] = i
+            matched_idx = i
             break
+
+    # Dynamic insertion when looping back to `requirements` on a task that omitted or skipped it
+    if matched_idx is None and target == "requirements":
+        installed_req = [s for s in enabled_installed_skills(cfg) if s["stage"] == "requirements"]
+        req_gates = [s for s in installed_req if s["kind"] == "gate"]
+        if req_gates:
+            new_nodes = [
+                {
+                    "id": f"requirements:{g['name']}",
+                    "stage": "requirements",
+                    "kind": "skill_gate",
+                    "skill": g["name"],
+                    "gateMode": g.get("gateMode") or "preview",
+                }
+                for g in req_gates
+            ]
+        else:
+            new_nodes = [
+                {
+                    "id": "requirements",
+                    "stage": "requirements",
+                    "kind": "core_gate",
+                    "skill": None,
+                    "gateMode": None,
+                }
+            ]
+        if installed_req:
+            req_names = [s["name"] for s in installed_req]
+            curr_active = list(active.get("activeSkills") or [])
+            for rn in req_names:
+                if rn not in curr_active:
+                    curr_active.append(rn)
+            active["activeSkills"] = curr_active
+            active["skippedSkills"] = [s for s in (active.get("skippedSkills") or []) if s not in set(req_names)]
+        pipeline = new_nodes + pipeline
+        active["pipeline"] = pipeline
+        old_cursor += len(new_nodes)
+        matched_idx = 0
+
+    if matched_idx is not None:
+        active["cursor"] = matched_idx
+        if matched_idx < old_cursor:
+            active["iteration"] = active.get("iteration", 1) + 1
+            trim_completed_from(active, matched_idx)
+
     state["activeTask"] = active
     state["updatedAt"] = now_iso()
     write_json(WORKFLOW_STATE, state)
