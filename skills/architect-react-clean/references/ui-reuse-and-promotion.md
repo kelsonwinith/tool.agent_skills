@@ -14,7 +14,8 @@ If a `.type.ts`, `.constant.ts`, `.hook.ts`, `.util.ts`, `.layout.tsx`, or `.ui.
 
 | Shared Element | Root Location | Consumer Rule |
 | :--- | :--- | :--- |
-| Presentational primitive (raw CSS) | `[project]/components/[module]/[name].ui.tsx` | Always global (never inside `features/`) |
+| Presentational primitive (raw CSS) | `[project]/ui/[module]/[name].ui.tsx` | Always global (never inside `features/`) |
+| Installed source UI library (e.g. shadcn) | `[project]/ui/[library]/[name].tsx` | Always global under `ui/` (imported with zero `className`) |
 | Structural container | `[project]/layouts/[category]/[name].layout.tsx` | Always global (never inside `features/`) |
 | Hook (state, selectors, effects) | `[project]/hooks/[name].hook.ts` | ≥2 features / app-wide |
 | Shared type / interface / union | `[project]/types/[name].type.ts` | ≥2 features / app-wide |
@@ -33,9 +34,9 @@ If a `.type.ts`, `.constant.ts`, `.hook.ts`, `.util.ts`, `.layout.tsx`, or `.ui.
 
 A frequent architectural failure is recreating duplicate UI components for the same visual concept across different placements — for example, building an HTTP method badge for an endpoint detail card, a second HTTP badge for a dropdown selector, and a third inside an API log table.
 
-Every recurring visual element must have **exactly one canonical UI primitive** in `[project]/components/[module]/`.
+Every recurring visual element must have **exactly one canonical UI primitive** in `[project]/ui/[module]/` (or `[project]/ui/[library]/`).
 
-1. **Inventory**: Check `[project]/components/**`, `/layouts/**`, and `/constants/**` for existing primitives before adding a `.ui.tsx` or feature sub-component that renders badges, tags, buttons, inputs, or indicators.
+1. **Inventory**: Check `[project]/ui/**`, `/layouts/**`, and `/constants/**` for existing primitives before adding a `.ui.tsx` or feature sub-component that renders badges, tags, buttons, inputs, or indicators.
 2. **Placement & Extension**:
    - **Exact match**: Import and reuse the existing canonical primitive directly.
    - **Partial match** (e.g. `httpBadge.ui.tsx` exists with `GET`/`POST`, but now needs `PUT`/`PATCH`/`DELETE` or `size="sm"` for a dropdown):
@@ -71,7 +72,7 @@ export const HTTP_BADGE_SIZE_MAP = {
 ```
 
 ```tsx
-// /components/badge/httpBadge.ui.tsx
+// /ui/badge/httpBadge.ui.tsx
 import {
   HTTP_METHOD_STYLE_MAP,
   HTTP_BADGE_SIZE_MAP,
@@ -100,8 +101,8 @@ Both features reuse the exact same primitive:
 ```tsx
 // /features/apiDocs/components/endpointCard/endpointCard.component.tsx
 import CardLayout from "@/layouts/card/cardLayout.layout";
-import HttpBadge from "@/components/badge/httpBadge.ui";
-import CodeText from "@/components/text/codeText.ui";
+import HttpBadge from "@/ui/badge/httpBadge.ui";
+import CodeText from "@/ui/text/codeText.ui";
 import type { EndpointCardProps } from "./endpointCard.type";
 
 export default function EndpointCard({ method, path }: EndpointCardProps) {
@@ -117,8 +118,8 @@ export default function EndpointCard({ method, path }: EndpointCardProps) {
 ```tsx
 // /features/apiTester/components/methodDropdown/components/methodOption/methodOption.component.tsx
 import FlexRowLayout from "@/layouts/flex/flexRow.layout";
-import HttpBadge from "@/components/badge/httpBadge.ui";
-import ParagraphText from "@/components/text/paragraphText.ui";
+import HttpBadge from "@/ui/badge/httpBadge.ui";
+import ParagraphText from "@/ui/text/paragraphText.ui";
 import type { MethodOptionProps } from "./methodOption.type";
 
 export default function MethodOption({ method, label }: MethodOptionProps) {
@@ -144,7 +145,7 @@ A nested sub-component (`features/[feature]/components/[parent]/components/[chil
 | :--- | :--- | :--- |
 | **Level 1** | Private to **1 parent component** | `features/[feature]/components/[parent]/components/[child]/` |
 | **Level 2** | Used by **≥2 components in the same feature** | `features/[feature]/components/[child]/` (or `features/[feature]/hooks\|types\|constants\|utils/`) |
-| **Level 3** | Used across **≥2 features or app-wide** | Project root: `/components/`, `/layouts/`, `/hooks/`, `/types/`, `/constants/`, `/utils/` |
+| **Level 3** | Used across **≥2 features or app-wide** | Project root: `/ui/`, `/layouts/`, `/hooks/`, `/types/`, `/constants/`, `/utils/` |
 
 - **Promoting Level 1 → Level 2**: As soon as a Level-1 child (`calendarDropdown` nested under `yearDashboard`) is also needed by `monthDashboard` in the same feature, move it up to `features/dashboard/components/calendarDropdown/`.
 - **Promoting Level 2 → Level 3**: As soon as a feature-scoped hook, util, type, constant, or component is needed by a second feature, **move** (never copy) it to the matching project root folder and update all imports in the same change.

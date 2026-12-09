@@ -119,10 +119,10 @@ Remove unused imports, parameters, variables, and types before finishing any fil
 Name handlers `onSave`, `onDeleteUser`, `onSelectMethod` (receiving plain domain values like `userId: string`), never `onClick` or `onSubmit` with `SyntheticEvent`. DOM event wiring stays inside `.hook.ts`.
 
 ### K. Zero UI Duplication
-Keep one canonical primitive per visual concept in `/components/**`; extend canonical primitives and their `.constant.ts` maps instead of creating duplicate components.
+Keep one canonical primitive per visual concept in `/ui/**` (including source-installed library folders like `/ui/shadcn/*`); extend canonical primitives and their `.constant.ts` maps instead of creating duplicate components.
 
 ### L. Next.js Page & Router Boundary
-Next.js pages/layouts are always SSR Server Components (no `'use client'`), have zero custom `className`, and only import `.ui.tsx`, `.layout.tsx`, and `[feature].feature.ts`.
+Next.js pages/layouts are always SSR Server Components (no `'use client'`), have zero custom `className`, and only import `@/ui/[module]/[name].ui`, `@/ui/[library]/*` (with zero `className`/`style`), `.layout.tsx`, and `[feature].feature.ts`.
 
 ---
 

@@ -9,8 +9,10 @@ Every UI and code element belongs to exactly one layer. The project root holds e
 
 ```text
 [project]/
-├── app/**/{page,layout,loading}.tsx       # Next.js SSR Routes (Server Components, ZERO inline className; imports only .ui, .layout, & [feature].feature)
-├── components/[module]/[name].ui.tsx      # Global UI System Primitives (ONLY place raw CSS lives)
+├── app/**/{page,layout,loading}.tsx       # Next.js SSR Routes (Server Components, ZERO inline className; imports only ui/*, .layout, & [feature].feature)
+├── ui/                                    # Global UI System & Installed UI Libraries (ONLY place alongside layouts/ where raw CSS lives)
+│   ├── [module]/[name].ui.tsx             # Custom UI primitives (button/, text/, badge/, input/)
+│   └── [library]/[name].tsx               # Installed source UI libraries (e.g. ui/shadcn/button.tsx via components.json alias)
 ├── layouts/[category]/[name].layout.tsx   # Pure Structural Containers (categorized)
 ├── hooks/[name].hook.ts                   # App-wide hooks used by ≥2 features
 ├── types/[name].type.ts                   # App-wide Shared Types & Interfaces
@@ -42,14 +44,16 @@ Each topic has a dedicated reference file with complete code templates and `❌ 
 
 Full code examples for every layer live in [references/layers-and-nextjs-routes.md](references/layers-and-nextjs-routes.md).
 
-- **A. UI System Components (`/components/[module]/[name].ui.tsx`)**: Presentational building blocks (`button/`, `text/`, `badge/`, `input/`). 1 file per component (`default` export). Only place (alongside `.layout.tsx`) where raw Tailwind/CSS classes live. Context-neutral and server-renderable by default.
+- **A. UI System & Library Primitives (`/ui/[module]/[name].ui.tsx` & `/ui/[library]/*`)**:
+  - **Custom Primitives (`/ui/[module]/[name].ui.tsx`)**: Presentational building blocks (`button/`, `text/`, `badge/`, `input/`). 1 file per component (`default` export). Only place (alongside `.layout.tsx` and installed `/ui/[library]/*`) where raw Tailwind/CSS classes live. Context-neutral and server-renderable by default.
+  - **Installed Source UI Libraries (`/ui/[library]/*`, e.g. `/ui/shadcn/*`)**: Libraries copied directly into project source (shadcn/ui, Magic UI, Aceternity, etc.) live in a named library subfolder under `/ui/` (configure `components.json` `"aliases": { "ui": "@/ui/shadcn", "components": "@/ui" }`—never create a root `/components/` folder). Both Next.js routes and feature `.component.tsx` views may import `@/ui/[library]/*` directly **only** with zero `className`/`style` props; if custom classes or variants are needed, wrap it in `/ui/[module]/[name].ui.tsx`.
 - **B. Layout Containers (`/layouts/[category]/[name].layout.tsx`)**: Pure structural containers grouped by category (`page/`, `card/`, `flex/`, `grid/`, `dialog/`, `panel/`). Accepts `children`/slots; variant class maps live in `/constants/layout.constant.ts`.
 - **C. App-Wide Shared Code (Root `/hooks`, `/types`, `/constants`, `/utils`)**: Anything used by **≥2 features** lives at the project root. Direct file imports only (no `index.ts` barrels). One-way import direction: `features/` → root, never root → `features/`.
 - **D. Feature Components (`features/[feature]/components/[name]/`)**: 1 folder per component containing `[name].component.tsx` (`default` export, zero `className`), `[name].hook.ts` (named export), `[name].type.ts` (named export), and optional `.constant.ts`, `.util.ts`, `.service.ts`. Public feature APIs are exported via `[feature].feature.ts` (never `index.ts`).
 - **E. Next.js Page & Router Components (`app/**/page.tsx`, `app/**/layout.tsx`, `pages/**`)**:
   - **Always Server-Side Rendered (Server Components — NEVER `'use client'`)**: Client state/interactivity stays inside leaf `.component.tsx` feature components.
   - **Zero custom `className` or inline `style`**: No `<main className="...">` or raw styled HTML in route files.
-  - **Strict Import Allowlist**: Route files may **only** import `@/components/[module]/[name].ui`, `@/layouts/[category]/[name].layout`, and `@/features/[feature]/[feature].feature` — **never** deep-import `features/[feature]/components/**`.
+  - **Strict Import Allowlist**: Route files may **only** import `@/ui/[module]/[name].ui`, `@/ui/[library]/*` (with zero `className`/`style`), `@/layouts/[category]/[name].layout`, and `@/features/[feature]/[feature].feature` — **never** deep-import `features/[feature]/components/**`.
 - **F. Growing Module Slicing**: When a module outgrows one file, slice it into a named folder with one public entrypoint at the same path depth (`[name]/[name].util.ts`, `[name]/[name].hook.ts`) and semantic child files (`.rule.ts`, `.geometry.ts`, `.factory.ts`, `.mapper.ts`, `.parser.ts`, `.format.ts`, `.export.ts`, `.slice.ts`, `.selector.ts`, `.provider.ts`). Never use `helper.ts`, `common.ts`, or `index.ts`. See [references/module-slicing.md](references/module-slicing.md).
 
 ---
@@ -58,11 +62,11 @@ Full code examples for every layer live in [references/layers-and-nextjs-routes.
 
 Both `.component.tsx` views and Next.js `page.tsx`/`layout.tsx` files must contain **zero `className` and zero `style` attributes**. See [references/layers-and-nextjs-routes.md](references/layers-and-nextjs-routes.md) and [references/ui-reuse-and-promotion.md](references/ui-reuse-and-promotion.md) for side-by-side `❌ BAD` vs. `✅ GOOD` code.
 
-- **Single Source of Truth for Visuals**: Never create duplicate UI primitives for different placements (e.g. separate HTTP badges for cards and dropdowns). Reuse one canonical `/components/[module]/[name].ui.tsx` primitive with size/variant props backed by `/constants/[name].constant.ts`.
+- **Single Source of Truth for Visuals**: Never create duplicate UI primitives for different placements (e.g. separate HTTP badges for cards and dropdowns). Reuse one canonical `/ui/[module]/[name].ui.tsx` primitive with size/variant props backed by `/constants/[name].constant.ts`.
 - **1:1 Nesting & 3-Level Promotion Scale**:
   - **Level 1** (1 parent only): `features/[feature]/components/[parent]/components/[child]/` (no sibling or external imports).
   - **Level 2** (≥2 components in 1 feature): `features/[feature]/components/[child]/` (or `features/[feature]/hooks|types|constants|utils/`).
-  - **Level 3** (≥2 features / app-wide): Promote (move, never copy) to root `/components/`, `/layouts/`, `/hooks/`, `/types/`, `/constants/`, or `/utils/`.
+  - **Level 3** (≥2 features / app-wide): Promote (move, never copy) to root `/ui/`, `/layouts/`, `/hooks/`, `/types/`, `/constants/`, or `/utils/`.
 
 ---
 

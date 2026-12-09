@@ -3,7 +3,7 @@
 Every UI and code file belongs to one layer with strict responsibilities, naming conventions, and import boundaries.
 
 ## Table of Contents
-1. [A. UI System Components (`/components/[module]/[name].ui.tsx`)](#a-ui-system-components-componentsmodulenameuui-tsx)
+1. [A. UI System & Installed Library Primitives (`/ui/[module]/[name].ui.tsx` & `/ui/[library]/*`)](#a-ui-system--installed-library-primitives-uimodulenameuitsx--uilibrary)
 2. [B. Layout Containers (`/layouts/[category]/[name].layout.tsx`)](#b-layout-containers-layoutscategorynamelayouttsx)
 3. [C. App-Wide Shared Code (Root `/hooks`, `/types`, `/constants`, `/utils`)](#c-app-wide-shared-code-root-hooks-types-constants-utils)
 4. [D. Feature Components (`features/[feature]/components/[name]/`)](#d-feature-components-featuresfeaturecomponentsname)
@@ -12,17 +12,19 @@ Every UI and code file belongs to one layer with strict responsibilities, naming
 
 ---
 
-## A. UI System Components (`/components/[module]/[name].ui.tsx`)
+## A. UI System & Installed Library Primitives (`/ui/[module]/[name].ui.tsx` & `/ui/[library]/*`)
 
-Self-contained, presentational visual building blocks grouped by module (`button/`, `text/`, `input/`, `badge/`, `indicator/`).
+Self-contained, presentational visual building blocks live exclusively under root `/ui/`—never under a root `/components/` directory:
 
-- **Single Responsibility**: Exactly 1 file per component holding its `Props` interface, styling, and render. Zero feature/business logic. **This is the only layer (alongside `.layout.tsx`) where raw CSS/Tailwind classes live.**
+- **Custom Project Primitives (`/ui/[module]/[name].ui.tsx`)**: Grouped by module (`button/`, `text/`, `input/`, `badge/`, `indicator/`). Exactly 1 file per component holding its `Props` interface, styling, and render (`default` export). Zero feature/business logic. **This layer (alongside `/ui/[library]/*` and `.layout.tsx`) is the only place where raw CSS/Tailwind classes live.**
+- **Directly-Installed Library UI (`/ui/[library]/*`, e.g. `/ui/shadcn/*`)**: When using source-installed component libraries like **shadcn/ui**, configure the CLI (`components.json` `"aliases": { "ui": "@/ui/shadcn", "components": "@/ui" }`) so generated files land in `/ui/shadcn/[name].tsx` instead of creating a `/components/ui/` folder.
+  - Feature `.component.tsx` views and Next.js routes may import `@/ui/[library]/*` directly **only when passing zero `className` or `style` props**. Whenever custom Tailwind classes, project-specific variants, or semantic presets are needed, wrap the library component inside `/ui/[module]/[name].ui.tsx`.
 - **Context-Neutral & Reusable**: Primitives are placement-agnostic. Never create placement-bound variations like `dropdownHttpBadge.ui.tsx` or `tableBadge.ui.tsx`. Pass sizing, variants, or slot props so the same primitive serves cards, dropdowns, tables, and modals.
 - **Server-Renderable by Default**: Omit `'use client'` unless the primitive itself directly requires browser APIs that cannot be passed in as props/handlers.
 
 ```tsx
-// /components/button/confirmButton.ui.tsx
-import { Button } from "@/components/ui/button";
+// /ui/button/confirmButton.ui.tsx
+import { Button } from "@/ui/shadcn/button";
 
 export interface ConfirmButtonProps {
   label: string;
@@ -100,7 +102,7 @@ Cross-feature and app-wide code lives at the project root (`≥2 features` → r
 - **`/constants/[name].constant.ts`**: Static configs, theme/style maps, route constants (`httpBadge.constant.ts`, `layout.constant.ts`).
 - **`/hooks/[name].hook.ts`**: Hooks, store selectors, and effects reused by ≥2 features (`useMediaQuery.hook.ts`, `useDebouncedValue.hook.ts`).
 - **`/utils/[name].util.ts`**: Pure, dependency-light helpers reused by ≥2 features (`formatDate.util.ts`, `slugify.util.ts`).
-- **No Barrel Exports**: Always import root files by direct file path (`@/components/button/confirmButton.ui`, `@/utils/formatDate.util`), never via an `index.ts` barrel.
+- **No Barrel Exports**: Always import root files by direct file path (`@/ui/button/confirmButton.ui`, `@/ui/shadcn/dialog`, `@/utils/formatDate.util`), never via an `index.ts` barrel.
 - **One-Way Imports**: Root files must **never** import from `features/`.
 
 ---
@@ -152,7 +154,8 @@ Next.js route entrypoints (`page.tsx`, `layout.tsx`, `loading.tsx`, `not-found.t
 2. **Zero Custom `className` or Inline `style`**:
    - Never write `<main className="p-6">`, `<div className="container mx-auto">`, or raw styled HTML tags inside `page.tsx` or `layout.tsx`.
 3. **Strict Import Allowlist**:
-   - `@/components/[module]/[name].ui` (`.ui.tsx` primitives)
+   - `@/ui/[module]/[name].ui` (`.ui.tsx` custom primitives)
+   - `@/ui/[library]/*` (installed source UI libraries like `@/ui/shadcn/*`, passed with **zero** `className`/`style`)
    - `@/layouts/[category]/[name].layout` (`.layout.tsx` structural containers)
    - `@/features/[feature]/[feature].feature` (`[feature].feature.ts` public entrypoints)
    - ❌ **Never deep-import inside a feature** (e.g. never import `@/features/users/components/userCard/userCard.component` directly in `page.tsx`).
@@ -166,7 +169,7 @@ export { default as UserInviteModal } from "./components/userInviteModal/userInv
 ```tsx
 // /app/users/page.tsx (Server Component / SSR — NO "use client", ZERO className)
 import PageLayout from "@/layouts/page/pageLayout.layout";
-import HeadingText from "@/components/text/headingText.ui";
+import HeadingText from "@/ui/text/headingText.ui";
 import { UserDirectory, UserInviteModal } from "@/features/users/users.feature";
 
 export default async function UsersPage() {
@@ -267,9 +270,9 @@ export function useUserCard({
 import type { UserCardProps } from "./userCard.type";
 import { useUserCard } from "./userCard.hook";
 import CardLayout from "@/layouts/card/cardLayout.layout";
-import DimmedText from "@/components/text/dimmedText.ui";
-import ParagraphText from "@/components/text/paragraphText.ui";
-import ConfirmButton from "@/components/button/confirmButton.ui";
+import DimmedText from "@/ui/text/dimmedText.ui";
+import ParagraphText from "@/ui/text/paragraphText.ui";
+import ConfirmButton from "@/ui/button/confirmButton.ui";
 
 export default function UserCard(props: UserCardProps) {
   const { role, name, isBold, handleDelete } = useUserCard(props);
@@ -284,9 +287,9 @@ export default function UserCard(props: UserCardProps) {
 ```
 
 ```tsx
-// /app/users/page.tsx (SSR Server Component, zero className, imports only .layout, .ui, and .feature)
+// /app/users/page.tsx (SSR Server Component, zero className, imports only .layout, ui/*, and .feature)
 import PageLayout from "@/layouts/page/pageLayout.layout";
-import HeadingText from "@/components/text/headingText.ui";
+import HeadingText from "@/ui/text/headingText.ui";
 import { UserDirectory } from "@/features/users/users.feature";
 
 export default async function UsersPage() {
