@@ -40,7 +40,7 @@ features/orders/utils/orderExport/
 └── exportOrdersPdf.ts
 
 features/billing/services/payment/
-├── payment.service.ts                # Public entrypoint returning RequestState<PaymentReceipt>
+├── payment.service.ts                # Public entrypoint
 ├── chargeCardPayment.ts
 └── chargeWalletPayment.ts
 
@@ -66,66 +66,45 @@ features/orders/components/orderSummary/
 
 ```ts
 // /features/billing/services/payment/chargeCardPayment.ts
-import type { RequestState } from "@/types/request.type";
 import type { CardPaymentInput, PaymentReceipt } from "../../types/payment.type";
 
 export async function chargeCardPayment(
   input: CardPaymentInput
-): Promise<RequestState<PaymentReceipt>> {
-  try {
-    const response = await fetch("/api/payments/card", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    if (!response.ok) {
-      return { status: "error", data: null, error: `HTTP ${response.status}` };
-    }
-    const data: PaymentReceipt = await response.json();
-    return { status: "success", data, error: null };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { status: "error", data: null, error: message };
-  }
+): Promise<PaymentReceipt> {
+  const response = await fetch("/api/payments/card", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return response.json();
 }
 ```
 
 ```ts
 // /features/billing/services/payment/chargeWalletPayment.ts
-import type { RequestState } from "@/types/request.type";
 import type { WalletPaymentInput, PaymentReceipt } from "../../types/payment.type";
 
 export async function chargeWalletPayment(
   input: WalletPaymentInput
-): Promise<RequestState<PaymentReceipt>> {
-  try {
-    const response = await fetch("/api/payments/wallet", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    if (!response.ok) {
-      return { status: "error", data: null, error: `HTTP ${response.status}` };
-    }
-    const data: PaymentReceipt = await response.json();
-    return { status: "success", data, error: null };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { status: "error", data: null, error: message };
-  }
+): Promise<PaymentReceipt> {
+  const response = await fetch("/api/payments/wallet", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return response.json();
 }
 ```
 
 ```ts
 // /features/billing/services/payment/payment.service.ts (Public Entrypoint)
-import type { RequestState } from "@/types/request.type";
 import type { PaymentRequest, PaymentReceipt } from "../../types/payment.type";
 import { chargeCardPayment } from "./chargeCardPayment";
 import { chargeWalletPayment } from "./chargeWalletPayment";
 
 export async function submitPayment(
   request: PaymentRequest
-): Promise<RequestState<PaymentReceipt>> {
+): Promise<PaymentReceipt> {
   if (request.method === "card") {
     return chargeCardPayment(request.payload);
   }

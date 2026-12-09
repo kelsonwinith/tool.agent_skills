@@ -98,8 +98,8 @@ export default function PageLayout({
 
 Cross-feature and app-wide code lives at the project root (`≥2 features` → root; `1 feature` → feature folder):
 
-- **`/services/[name].service.ts`**: Shared HTTP clients, auth transport wrappers, or cross-feature data services returning `RequestState<T>` (`apiClient.service.ts`, `session.service.ts`).
-- **`/types/[name].type.ts`**: Shared data models, `RequestState<T>`, common unions (`user.type.ts`, `request.type.ts`).
+- **`/services/[name].service.ts`**: Shared HTTP clients, auth transport wrappers, or cross-feature data services (`apiClient.service.ts`, `session.service.ts`).
+- **`/types/[name].type.ts`**: Shared data models and common unions (`user.type.ts`, `pagination.type.ts`).
 - **`/constants/[name].constant.ts`**: Static configs, theme/style maps, route constants (`httpBadge.constant.ts`, `layout.constant.ts`).
 - **`/hooks/[name].hook.ts`**: Hooks, store selectors, and effects reused by ≥2 features (`useMediaQuery.hook.ts`, `useDebouncedValue.hook.ts`).
 - **`/utils/[name].util.ts`**: Pure, dependency-light helpers reused by ≥2 features (`formatDate.util.ts`, `slugify.util.ts`).
@@ -116,7 +116,7 @@ Domain modules encapsulate single-feature components, services, hooks, types, co
 features/[feature]/
 ├── [feature].feature.ts                      # Public feature UI entrypoint (exports components only)
 ├── services/                                 # Feature API calls, SSR data loaders & Server Actions
-│   └── [name].service.ts                     # Returns Promise<RequestState<T>>; never lives inside components/
+│   └── [name].service.ts                     # Shared across the feature; never lives inside components/
 ├── components/
 │   └── [component_name]/                     # 1 folder per component
 │       ├── [component_name].component.tsx    # Pure JSX view (default export, ZERO inline className)
