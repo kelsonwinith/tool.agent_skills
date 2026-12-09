@@ -57,21 +57,32 @@ class WorkflowStateTests(unittest.TestCase):
         local_skills = self.proj / ".agents/skills"
         global_skills = self.home / ".agents/skills"
         make_skill(local_skills, "workflow", "Self workflow skill")
+        make_skill(local_skills, "code-clean", "Long-term maintainability & boy-scout refactoring")
         make_skill(local_skills, "git-commit", "Atomic commits")
         make_skill(local_skills, "create-pr", "Create GitHub PR")
         make_skill(global_skills, "agent-browser", "Global E2E browser skill")
 
-        # 1. Menu discovers local git-commit & create-pr, excludes workflow & global agent-browser
+        # 1. Menu discovers local code-clean, git-commit & create-pr, excludes workflow & global agent-browser
         menu1 = run_wf(self.proj, self.home, "menu")
         self.assertIn("discoveryGate", menu1)
         disc_names = {d["name"]: d for d in menu1["discoveredSkills"]}
-        self.assertEqual(set(disc_names.keys()), {"git-commit", "create-pr"})
+        self.assertEqual(set(disc_names.keys()), {"code-clean", "git-commit", "create-pr"})
+        self.assertEqual(disc_names["code-clean"]["suggested"]["stage"], "implement")
+        self.assertEqual(disc_names["code-clean"]["suggested"]["kind"], "rule")
+        self.assertIsNone(disc_names["code-clean"]["suggested"]["gateMode"])
         self.assertEqual(disc_names["git-commit"]["suggested"]["stage"], "finalize")
         self.assertEqual(disc_names["git-commit"]["suggested"]["kind"], "gate")
         self.assertIsNone(disc_names["create-pr"]["suggested"])
 
-        # 2. Enable git-commit, ignore create-pr
-        run_wf(self.proj, self.home, "bind-skill", "--specs", "git-commit:finalize:gate:preview:10")
+        # 2. Enable code-clean & git-commit, ignore create-pr
+        run_wf(
+            self.proj,
+            self.home,
+            "bind-skill",
+            "--specs",
+            "code-clean:implement:rule::10",
+            "git-commit:finalize:gate:preview:10",
+        )
         run_wf(self.proj, self.home, "bind-skill", "--specs", "create-pr:finalize:gate:preview:20", "--disable")
 
         # 3. Menu no longer nags with discoveryGate

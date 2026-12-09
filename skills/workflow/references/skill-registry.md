@@ -22,6 +22,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `docs-spec` | `requirements` | `gate` | `preview` | `10` | Specs, Mermaid flowcharts, glossary, `docs/requests/`, doc linters |
 | `plan-edit` | `plan` | `gate` | `preview` | `10` | Proposed File Tree preview & confirmation before editing |
+| `code-clean` | `implement` | `rule` | — | `10` | Long-term maintainability, project conventions, boy-scout refactoring (loaded in `plan` + `implement`) |
 | `architect-react-clean` | `implement` | `rule` | — | `10` | React/Next.js clean component architecture (loaded in `plan` + `implement`) |
 | `architect-go-hexagonal` | `implement` | `rule` | — | `10` | Go Hexagonal Architecture (Fiber v3, GORM, PostgreSQL) |
 | `git-commit` | `finalize` | `gate` | `preview` | `10` | Atomic commit splitting & Conventional Commits confirmation |

@@ -41,6 +41,7 @@ EXCLUDED_DISCOVERY_NAMES = {"workflow"}
 OWN_SKILLS = [
     {"name": "docs-spec", "source": DEFAULT_REPO, "stage": "requirements", "kind": "gate", "gateMode": "preview", "order": 10},
     {"name": "plan-edit", "source": DEFAULT_REPO, "stage": "plan", "kind": "gate", "gateMode": "preview", "order": 10},
+    {"name": "code-clean", "source": DEFAULT_REPO, "stage": "implement", "kind": "rule", "gateMode": None, "order": 10},
     {"name": "architect-react-clean", "source": DEFAULT_REPO, "stage": "implement", "kind": "rule", "gateMode": None, "order": 10},
     {"name": "architect-go-hexagonal", "source": DEFAULT_REPO, "stage": "implement", "kind": "rule", "gateMode": None, "order": 10},
     {"name": "git-commit", "source": DEFAULT_REPO, "stage": "finalize", "kind": "gate", "gateMode": "preview", "order": 10},
