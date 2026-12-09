@@ -1,38 +1,20 @@
 # Growing Module Slicing Reference
 
-Start with one focused file in any layer. When a component, hook, service, store, feature module, or utility accumulates independently changing responsibilities (multiple rule families, transformations, formats, factories, state domains, or UI subviews), split it into a named folder instead of letting one file become a navigation bottleneck.
+Start with one focused file (`[name].util.ts`, `[name].hook.ts`, or `[name].service.ts`). When a module outgrows ~150 lines or accumulates independently changing responsibilities, slice it into a named folder instead of letting a single file turn into a monolith.
 
 ## Table of Contents
-1. [Entrypoint & Semantic Subfolder Invariant](#entrypoint--semantic-subfolder-invariant)
-2. [Semantic File Suffixes](#semantic-file-suffixes)
-3. [Directory Tree Examples (Root & Feature Scopes)](#directory-tree-examples-root--feature-scopes)
-4. [Code Reference: Public Entrypoint + Semantic Child Files](#code-reference-public-entrypoint--semantic-child-files)
+1. [Same-Depth Public Entrypoint Invariant](#same-depth-public-entrypoint-invariant)
+2. [Directory Tree Examples (Root & Feature Scopes)](#directory-tree-examples-root--feature-scopes)
+3. [Code Reference: Public Entrypoint + Focused Child Modules](#code-reference-public-entrypoint--focused-child-modules)
 
 ---
 
-## Entrypoint & Semantic Subfolder Invariant
+## Same-Depth Public Entrypoint Invariant
 
-1. **Same Path Depth Entrypoint**: The folder keeps one explicit public entrypoint named after the domain (`utils/[utilName]/[utilName].util.ts`, `hooks/[hookName]/[hookName].hook.ts`).
-2. **Public Contract**: The entrypoint holds the top-level implementation (or orchestrates the submodules) and re-exports the stable public API. External consumers **only** import the entrypoint, never the internal subfolder files.
-3. **No Generic Filenames**: Never use `helper.ts`, `common.ts`, `part.ts`, `runName.ts`, or `index.ts`. Name internal files `[domainOrResponsibility].[suffix].ts` inside a plural semantic subfolder (`rules/`, `geometries/`, `factories/`, `exports/`, `selectors/`, `providers/`).
-4. **Identical Rule at Root and Feature Scope**: Root shared slices live under `[project]/utils/[name]/` or `[project]/hooks/[name]/`; single-feature slices live under `features/[feature]/utils/[name]/` or `features/[feature]/hooks/[name]/`.
-
----
-
-## Semantic File Suffixes
-
-| Suffix | Subfolder | Purpose |
-| :--- | :--- | :--- |
-| `.rule.ts` | `rules/` | One validation, audit, or policy rule |
-| `.factory.ts` | `factories/` | Object or domain-node construction |
-| `.geometry.ts` | `geometries/` | Coordinate, size, bounds, grid, or collision calculations |
-| `.mapper.ts` | `mappers/` | Transformation between data representations |
-| `.parser.ts` | `parsers/` | Parsing and normalization from raw text or external payloads |
-| `.format.ts` | `formats/` | Serialization or display formatting |
-| `.export.ts` | `exports/` | A specific export target or transport (CSV, JSON, PDF) |
-| `.slice.ts` | `slices/` | One state-management slice |
-| `.selector.ts` | `selectors/` | One derived-state selector |
-| `.provider.ts` | `providers/` | One external service/provider implementation |
+1. **One Explicit Entrypoint**: Keep a single public entrypoint named after the folder and layer (`utils/[name]/[name].util.ts`, `hooks/[name]/[name].hook.ts`, `services/[name]/[name].service.ts`).
+2. **Encapsulated Internals**: The entrypoint orchestrates or re-exports the public API. External consumers **only** import the entrypoint—never reach into internal child files inside the sliced folder.
+3. **Clear Domain Filenames (Zero Generic Names)**: Name internal child files in `camelCase` after their concrete domain responsibility (e.g. `csvExport.ts`, `pdfExport.ts`, `cardPayment.ts`, `rateLimitCheck.ts`). Never use `index.ts`, `helper.ts`, `common.ts`, or `part.ts`.
+4. **Identical Rule at Root and Feature Scope**: Shared slices live under `[project]/services|hooks|utils/[name]/`; single-feature slices live under `features/[feature]/services|hooks|utils/[name]/`.
 
 ---
 
@@ -41,50 +23,33 @@ Start with one focused file in any layer. When a component, hook, service, store
 ```text
 # Root-scoped slices (shared by ≥2 features)
 [project]/utils/requestPolicy/
-├── requestPolicy.util.ts             # Public entrypoint: main implementation + re-exports
-└── rules/
-    ├── authentication.rule.ts
-    ├── authorization.rule.ts
-    └── rateLimit.rule.ts
-
-[project]/utils/layoutModel/
-├── layoutModel.util.ts               # Public entrypoint
-└── geometries/
-    ├── bounds.geometry.ts
-    ├── collision.geometry.ts
-    └── grid.geometry.ts
+├── requestPolicy.util.ts             # Public entrypoint (only file callers import)
+├── checkAuthentication.ts
+├── checkAuthorization.ts
+└── checkRateLimit.ts
 
 [project]/hooks/useSearch/
 ├── useSearch.hook.ts                 # Public entrypoint
-└── selectors/
-    ├── matchingItems.selector.ts
-    └── groupedResults.selector.ts
+├── filterMatchingItems.ts
+└── groupSearchResults.ts
 
 # Feature-scoped slices (used by 1 feature only)
-features/[feature]/utils/entityBuilder/
-├── entityBuilder.util.ts             # Public entrypoint
-└── factories/
-    ├── user.factory.ts
-    └── product.factory.ts
+features/orders/utils/orderExport/
+├── orderExport.util.ts               # Public entrypoint
+├── exportOrdersCsv.ts
+└── exportOrdersPdf.ts
 
-features/[feature]/utils/reportExport/
-├── reportExport.util.ts              # Public entrypoint
-└── exports/
-    ├── csv.export.ts
-    ├── json.export.ts
-    └── pdf.export.ts
+features/billing/services/payment/
+├── payment.service.ts                # Public entrypoint returning RequestState<PaymentReceipt>
+├── chargeCardPayment.ts
+└── chargeWalletPayment.ts
 
-features/[feature]/services/payment/
-├── payment.service.ts                # Public entrypoint
-└── providers/
-    ├── card.provider.ts
-    └── wallet.provider.ts
-
-features/[feature]/components/orderSummary/
+# Component with Level-1 private sub-components
+features/orders/components/orderSummary/
 ├── orderSummary.component.tsx        # Parent component view
 ├── orderSummary.hook.ts
 ├── orderSummary.type.ts
-└── components/                       # Level-1 private sub-components
+└── components/                       # Level-1 private sub-components (imported ONLY by orderSummary)
     ├── orderLine/
     │   ├── orderLine.component.tsx
     │   ├── orderLine.hook.ts
@@ -97,59 +62,73 @@ features/[feature]/components/orderSummary/
 
 ---
 
-## Code Reference: Public Entrypoint + Semantic Child Files
+## Code Reference: Public Entrypoint + Focused Child Modules
 
 ```ts
-// /utils/layoutModel/geometries/bounds.geometry.ts
-import type { Rect, Point } from "@/types/geometry.type";
+// /features/billing/services/payment/chargeCardPayment.ts
+import type { RequestState } from "@/types/request.type";
+import type { CardPaymentInput, PaymentReceipt } from "../../types/payment.type";
 
-/**
- * Checks whether a point lies inside or on the boundary of `rect`.
- */
-export function isPointWithinBounds(point: Point, rect: Rect): boolean {
-  return (
-    point.x >= rect.x &&
-    point.x <= rect.x + rect.width &&
-    point.y >= rect.y &&
-    point.y <= rect.y + rect.height
-  );
+export async function chargeCardPayment(
+  input: CardPaymentInput
+): Promise<RequestState<PaymentReceipt>> {
+  try {
+    const response = await fetch("/api/payments/card", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) {
+      return { status: "error", data: null, error: `HTTP ${response.status}` };
+    }
+    const data: PaymentReceipt = await response.json();
+    return { status: "success", data, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    return { status: "error", data: null, error: message };
+  }
 }
 ```
 
 ```ts
-// /utils/layoutModel/geometries/grid.geometry.ts
-import type { Point } from "@/types/geometry.type";
+// /features/billing/services/payment/chargeWalletPayment.ts
+import type { RequestState } from "@/types/request.type";
+import type { WalletPaymentInput, PaymentReceipt } from "../../types/payment.type";
 
-/**
- * Snaps a coordinate to the nearest multiple of `gridSize` (in px; must be > 0).
- */
-export function snapPointToGrid(point: Point, gridSize: number): Point {
-  return {
-    x: Math.round(point.x / gridSize) * gridSize,
-    y: Math.round(point.y / gridSize) * gridSize,
-  };
+export async function chargeWalletPayment(
+  input: WalletPaymentInput
+): Promise<RequestState<PaymentReceipt>> {
+  try {
+    const response = await fetch("/api/payments/wallet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) {
+      return { status: "error", data: null, error: `HTTP ${response.status}` };
+    }
+    const data: PaymentReceipt = await response.json();
+    return { status: "success", data, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    return { status: "error", data: null, error: message };
+  }
 }
 ```
 
 ```ts
-// /utils/layoutModel/layoutModel.util.ts (Public Entrypoint)
-import type { Point, Rect } from "@/types/geometry.type";
-import { isPointWithinBounds } from "./geometries/bounds.geometry";
-import { snapPointToGrid } from "./geometries/grid.geometry";
+// /features/billing/services/payment/payment.service.ts (Public Entrypoint)
+import type { RequestState } from "@/types/request.type";
+import type { PaymentRequest, PaymentReceipt } from "../../types/payment.type";
+import { chargeCardPayment } from "./chargeCardPayment";
+import { chargeWalletPayment } from "./chargeWalletPayment";
 
-export { isPointWithinBounds, snapPointToGrid };
-
-/**
- * Snaps `point` to `gridSize` and returns it only if the snapped position remains inside `canvas`.
- *
- * return: snapped Point when inside `canvas`; null when out of bounds.
- */
-export function resolveValidGridPlacement(
-  point: Point,
-  gridSize: number,
-  canvas: Rect
-): Point | null {
-  const snapped = snapPointToGrid(point, gridSize);
-  return isPointWithinBounds(snapped, canvas) ? snapped : null;
+export async function submitPayment(
+  request: PaymentRequest
+): Promise<RequestState<PaymentReceipt>> {
+  if (request.method === "card") {
+    return chargeCardPayment(request.payload);
+  }
+  return chargeWalletPayment(request.payload);
 }
 ```
