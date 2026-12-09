@@ -89,11 +89,11 @@ GATE_ICON_PALETTE = {
 MAIN_OPTIONS = ["🚀 Implement", "🐛 Fix Bug", "🔁 Refactor Code", "🧰 Settings", "🛑 Exit"]
 
 STATIC_GATES = {
-    "task": {"question": "What would you like to work on?", "options": ["🔙 Back", "🛑 Exit"]},
-    "confirmAdd": {"question": "Confirm skill bindings?", "options": ["✅ Approve", "🔙 Go Back"]},
+    "task": {"question": "What would you like to work on?", "options": ["🔙 Go Back", "🛑 Exit"]},
+    "confirmAdd": {"question": "Confirm skill bindings?", "options": ["✅ Approve", "🔙 Go Back", "🛑 Exit"]},
     "confirmDiscovery": {
         "question": "New project skill(s) detected. Enable in /workflow?",
-        "options": ["✅ Enable Suggested", "⏩ Ignore New Skills", "🛑 Exit"],
+        "options": ["✅ Enable Suggested", "⏩ Ignore New Skills", "🔙 Go Back", "🛑 Exit"],
     },
     "settings": {
         "question": "Workflow Settings",
@@ -103,6 +103,7 @@ STATIC_GATES = {
             "➖ Remove / Disable Skill",
             "🔄 Update Skills",
             "🔙 Go Back",
+            "🛑 Exit",
         ],
     },
 }
@@ -1050,11 +1051,11 @@ def cmd_settings() -> dict:
 
     add_prompts = []
     if installed_unbound:
-        add_prompts.append({"question": "Enable Installed Skills (Local / Global)?", "options": installed_unbound + ["⏩ Skip"]})
+        add_prompts.append({"question": "Enable Installed Skills (Local / Global)?", "options": installed_unbound + ["⏩ Skip", "🔙 Go Back", "🛑 Exit"]})
     if own_avail:
-        add_prompts.append({"question": "Install Recommended Workflow Skills?", "options": own_avail + ["⏩ Skip"]})
+        add_prompts.append({"question": "Install Recommended Workflow Skills?", "options": own_avail + ["⏩ Skip", "🔙 Go Back", "🛑 Exit"]})
     if ext_avail:
-        add_prompts.append({"question": "Install External Recommended Skills?", "options": ext_avail + ["⏩ Skip"]})
+        add_prompts.append({"question": "Install External Recommended Skills?", "options": ext_avail + ["⏩ Skip", "🔙 Go Back", "🛑 Exit"]})
 
     return {**STATIC_GATES["settings"], "overview": overview, "addPrompts": add_prompts}
 

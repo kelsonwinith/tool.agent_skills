@@ -385,6 +385,17 @@ class WorkflowStateTests(unittest.TestCase):
         self.assertIn("✅ Approve Requirements", bare_req["gate"]["options"])
         self.assertNotIn("\ufe0f", json.dumps(bare_req, ensure_ascii=False))
 
+    def test_every_submenu_includes_go_back_and_exit(self):
+        for gate_name in ("task", "confirmAdd", "confirmDiscovery", "settings"):
+            gate = run_wf(self.proj, self.home, "gate", gate_name)
+            self.assertIn("🔙 Go Back", gate["options"], f"{gate_name} missing Go Back")
+            self.assertIn("🛑 Exit", gate["options"], f"{gate_name} missing Exit")
+        settings = run_wf(self.proj, self.home, "gate", "settings")
+        self.assertTrue(settings["addPrompts"])
+        for prompt in settings["addPrompts"]:
+            self.assertIn("🔙 Go Back", prompt["options"])
+            self.assertIn("🛑 Exit", prompt["options"])
+
 
 if __name__ == "__main__":
     unittest.main()
