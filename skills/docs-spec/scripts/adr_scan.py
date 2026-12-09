@@ -22,6 +22,15 @@ ADR_RE = re.compile(r"^#\s+ADR-(\d+):\s*(.*)$")
 SECTION_RE = re.compile(r"^##\s+(.+?)\s*$")
 REQUIRED_SECTIONS = ["status", "context", "decision", "consequences"]
 VALID_STATUS = ("proposed", "accepted", "deprecated", "superseded")
+UNFILLED_ADR_PLACEHOLDER_RE = re.compile(
+    r"\[(?:"
+    r"What problem are we solving\?[^\]]*|"
+    r"What is the change/choice being made\?[^\]]*|"
+    r"Description and why it was rejected|"
+    r"Benefits, simplifications, performance improvements|"
+    r"Complexity, migration cost, limitations"
+    r")\]"
+)
 
 
 def parse_adrs(path: Path):
@@ -62,6 +71,11 @@ def lint(decisions_dir: Path):
                     failures.append(
                         f"{path}:{line_number}: ADR-{adr_id:03d} is missing a '## {required.title()}' section"
                     )
+
+            if UNFILLED_ADR_PLACEHOLDER_RE.search("\n".join(block)):
+                failures.append(
+                    f"{path}:{line_number}: ADR-{adr_id:03d} contains unfilled template placeholder(s) from new_doc.py"
+                )
 
             status_index = sections.get("status")
             if status_index is not None:

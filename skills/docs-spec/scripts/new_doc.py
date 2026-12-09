@@ -41,16 +41,18 @@ FEATURE_TEMPLATE = """# {number}: {title}
 **Last Modified**: {date}
 
 ## 1. Purpose & Scope
-A concise 1-2 sentence description of what this feature achieves and what is explicitly out of scope.
+- **Summary**: [1-2 sentence summary of what this feature achieves]
+- **Out of Scope**: [Explicit non-goals and excluded behaviors]
 {flow_section}
-## {req_num}. Requirements & Rules
+## {req_num}. Requirements, Edge Cases & Permissions
 - **FR-001**: [Primary functional requirement]
-- **FR-002**: [Secondary requirement or constraint]
+- **FR-002**: [Secondary requirement or state transition constraint]
+- **EC-001**: [Edge case, error/empty state, or auth/permission boundary]
 
 ## {conflict_num}. Cross-Feature Conflict & Overlap Check
-- **Dependencies**: Relies on `context.md` concepts.
-- **Potential Overlaps**: [List related features under docs/features/]
-- **Collision Analysis**: [Verify no contradictory business rules or state conflicts]
+- **Dependencies**: [Referenced `context.md` terms/invariants (`INV-*`) and data models]
+- **Potential Overlaps**: [List related features under docs/features/ or `None`]
+- **Collision Resolution**: [Verify no contradictory business rules or state conflicts, or document cascade resolution]
 """
 
 DECISION_TEMPLATE = """# ADR-{number}: {title}
@@ -95,19 +97,22 @@ flowchart TD
 
 REQUEST_TEMPLATE = """# Request {number}: {title}
 
-**Date**: {date}
+**Date**: {date}  
+**Intent**: [Refactor / Rename | Update Existing Feature | New Feature | Remove Feature]
 
-## 1. Overview
-[1-2 sentence plain summary of the requested change and intent: Refactor / Update Existing Feature / New Feature.]
+## 1. Overview & Scope
+- **Summary**: [1-2 sentence plain summary of the requested change]
+- **Out of Scope**: [Explicit exclusions agreed during alignment, or `N/A (code-only refactor)`]
 
 ## 2. Comparison Table
 | Area / Context | Before (Current) | After (Proposed) | Document Reference |
 | :--- | :--- | :--- | :--- |
-| [Feature / Term / Code Area] | [Existing state or None] | [Proposed state] | [e.g. `docs/features/...`, `docs/context.md`, or `None (code-only refactor)`] |
+| [Feature / Rule / Term / Model] | [Existing state or None] | [Proposed state] | [e.g. `docs/features/...`, `docs/context.md`, or `None (code-only refactor)`] |
 {flow_section}
-## {conflict_num}. Conflict & Impact Check
-- **Audited Specs**: [List checked `docs/features/*.md` and `docs/context.md`]
-- **Result**: [No conflicts / Updated matching docs on approval]
+## {conflict_num}. Resolved Gaps, Edge Cases & Conflict Audit
+- **Resolved Decisions & Edge Cases**: [Key grilling answers, error/empty/auth handling, or `N/A (unambiguous internal refactor)`]
+- **Audited Docs & Code**: [List checked `docs/features/*.md`, `docs/context.md` (`INV-*`), `docs/architecture.md`, `docs/decisions/*.md`, and code modules]
+- **Conflict Resolution**: [No conflicts | Cascading updates listed in Comparison Table above]
 """
 
 GENERIC_TEMPLATE = """# {title}

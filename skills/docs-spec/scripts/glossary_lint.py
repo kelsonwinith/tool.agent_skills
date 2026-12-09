@@ -15,12 +15,13 @@ Checks:
   1. A '## Language' section with a Term/Meaning/Avoid table exists.
   2. Every term has a non-empty meaning of one or two sentences.
   3. No duplicate terms.
-  4. Optionally, with --scan, flags 'Avoid' synonyms that still appear elsewhere.
+  4. Optionally, with --scan, flags 'Avoid' synonyms that still appear elsewhere
+     (warns by default; fails with exit code 1 when --strict is passed).
 
 Usage:
-    python scripts/glossary_lint.py [glossary.md] [--scan PATH ...]
+    python scripts/glossary_lint.py [glossary.md] [--scan PATH ...] [--strict]
 
-With no path, discovers docs/context/*.md (excluding *context-map*).
+With no path, discovers docs/context.md and docs/context/*.md (excluding *context-map*).
 Exit code is 1 when any FAIL is reported, 0 otherwise.
 """
 
@@ -31,7 +32,7 @@ from pathlib import Path
 
 LANGUAGE_RE = re.compile(r"^#{1,3}\s+(?:Canonical\s+)?Language\b", re.IGNORECASE | re.MULTILINE)
 MAX_MEANING_CHARS = 300
-SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "vendor", "__pycache__"}
+SKIP_DIRS = {".git", "node_modules", ".next", "dist", "build", "vendor", "__pycache__", "requests"}
 TEXT_SUFFIXES = {".md", ".txt", ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".java", ".rb"}
 
 
@@ -97,12 +98,14 @@ def scan_for_synonyms(synonyms, scan_paths, glossary_path):
     lowered = {s.lower(): s for s in synonyms}
     if not lowered:
         return hits
-    pattern = re.compile(r"\b(" + "|".join(re.escape(s) for s in lowered) + r")\b", re.IGNORECASE)
+    glossary_resolved = glossary_path.resolve()
+    ordered_terms = sorted(lowered, key=len, reverse=True)
+    pattern = re.compile(r"\b(" + "|".join(re.escape(s) for s in ordered_terms) + r")\b", re.IGNORECASE)
     for root in scan_paths:
         root_path = Path(root)
         files = [root_path] if root_path.is_file() else sorted(root_path.rglob("*"))
         for path in files:
-            if not path.is_file() or path == glossary_path:
+            if not path.is_file() or path.resolve() == glossary_resolved:
                 continue
             if any(part in SKIP_DIRS for part in path.parts):
                 continue
@@ -118,7 +121,7 @@ def scan_for_synonyms(synonyms, scan_paths, glossary_path):
     return hits
 
 
-def lint(path: Path, scan_paths):
+def lint(path: Path, scan_paths, strict: bool = False):
     failures = []
     warnings = []
 
@@ -156,7 +159,11 @@ def lint(path: Path, scan_paths):
         all_synonyms.extend(synonyms)
 
     for synonym, location in scan_for_synonyms(all_synonyms, scan_paths, path):
-        warnings.append(f"{location}: uses avoided synonym '{synonym}' — prefer the canonical term")
+        msg = f"{location}: uses avoided synonym '{synonym}' — prefer the canonical term"
+        if strict:
+            failures.append(msg)
+        else:
+            warnings.append(msg)
 
     return failures, warnings
 
@@ -165,17 +172,22 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("glossary", nargs="?", help="path to the glossary markdown file")
     parser.add_argument("--scan", nargs="*", default=[], help="paths to scan for avoided synonyms")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="treat avoided synonym hits in --scan paths as FAIL (exit code 1) instead of WARN",
+    )
     args = parser.parse_args()
 
     glossary_files = discover_glossary(args.glossary)
     if not glossary_files:
-        print("WARN  no glossary found (looked for docs/context/*.md)")
+        print("WARN  no glossary found (looked for docs/context.md and docs/context/*.md)")
         return 0
 
     all_failures = []
     all_warnings = []
     for path in glossary_files:
-        failures, warnings = lint(path, [Path(p) for p in args.scan])
+        failures, warnings = lint(path, [Path(p) for p in args.scan], strict=args.strict)
         all_failures.extend(failures)
         all_warnings.extend(warnings)
 

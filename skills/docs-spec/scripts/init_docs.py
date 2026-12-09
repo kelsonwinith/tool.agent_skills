@@ -70,14 +70,14 @@ ARCHITECTURE_TEMPLATE = """# System Architecture
 ## 2. Core Architecture Diagram
 ```mermaid
 graph TD
-    Client[Client / Consumer] --> API[Application Service]
+    Consumer[Web / API Consumer] --> API[Application Service]
     API --> DB[(Primary Storage)]
 ```
 
 ## 3. Data Models
 | Entity | Key Fields | Notes |
 | :--- | :--- | :--- |
-| `User` | `id`, `email`, `created_at` | Primary account entity |
+| `User` | `id`, `email`, `created_at` | Primary identity entity |
 """
 
 FEATURE_TEMPLATE = """# 001: Example Feature
@@ -87,7 +87,8 @@ FEATURE_TEMPLATE = """# 001: Example Feature
 **Last Modified**: {date}
 
 ## 1. Purpose & Scope
-A concise 1-2 sentence description of what this feature achieves and what is explicitly out of scope.
+- **Summary**: Concise 1-2 sentence description of what this feature achieves.
+- **Out of Scope**: Adjacent workflows handled by separate feature specifications.
 
 ## 2. Logic Flowchart
 ```mermaid
@@ -98,14 +99,15 @@ flowchart TD
     Execute --> Done([Complete])
 ```
 
-## 3. Requirements & Rules
-- **FR-001**: System must validate user permissions prior to action.
-- **FR-002**: Result status must be persisted and confirmed.
+## 3. Requirements, Edge Cases & Permissions
+- **FR-001**: System must validate user permissions prior to executing the action.
+- **FR-002**: Result status must be persisted and confirmed to the caller.
+- **EC-001**: Invalid or unauthorized requests return a structured error without mutating state.
 
 ## 4. Cross-Feature Conflict & Overlap Check
-- **Dependencies**: Relies on `context.md` (User entity).
-- **Potential Overlaps**: Check against adjacent features.
-- **Collision Analysis**: No contradictory business rules or state conflicts identified.
+- **Dependencies**: Relies on `context.md` (`User`, `INV-001`, `INV-002`).
+- **Potential Overlaps**: None.
+- **Collision Resolution**: No contradictory business rules or state conflicts identified.
 """
 
 CODE_EXTENSIONS = {
